@@ -8,7 +8,7 @@ import { addDays } from '../../core/dates';
 import type { InvoiceState, IssuedInvoice, NewInvoice } from '../../core/fakturownia';
 import { moneyText } from '../../core/numbers';
 import { formatBagSize } from '../../domain/bagSizes';
-import { grossOf, roundGrosze } from '../../domain/prices';
+import { lineGross as grossOfLine } from '../../domain/prices';
 import type { Client } from '../clients';
 import { statusChange, type Sale, type SaleLine } from './model';
 import { priceCells, type SalePricing } from './pricing';
@@ -58,7 +58,7 @@ export function invoiceDraft(
   // Each line's gross total, to the grosz: quantity × net price + VAT (Fakturownia requires it on every line). Not
   // yet checked against a real invoice whether Fakturownia also rounds per line (not per unit): to see on the first
   // invoice with prices in grosze; the middleman refuses any gross that does not match this rule.
-  const lineGross = (l: SaleLine) => roundGrosze(grossOf((l.unitNetGrosze ?? 0) * (l.bags ?? 0), vatTenths));
+  const lineGross = (l: SaleLine) => grossOfLine((l.unitNetGrosze ?? 0) * (l.bags ?? 0), vatTenths);
   const positions = paid.map((l) => ({
     name: `${productName(l.productId) ?? '?'} ${formatBagSize(l.grams ?? 0)}`,
     quantity: l.bags ?? 0,

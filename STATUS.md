@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-11-27_
+_Last updated: 2026-11-28_
 
 Snapshot of where work stopped. Rewritten at the end of each session; see `CLAUDE.md` for lasting decisions.
 
@@ -20,12 +20,13 @@ Snapshot of where work stopped. Rewritten at the end of each session; see `CLAUD
   W sprzedaży / Próbne / Wycofane (data version 14; only products on sale on the Offer) and Sales opening on
   "Faktura do wystawienia" (#50), no discount per client and the invoice price rules written down (#52), each
   discount's starting weight "od … kg" (#53), prices in Sales (#54), the Fakturownia middleman (#55).
+- **Fakturownia** (#56–#61, `docs/FAKTUROWNIA.md`): "Wystaw fakturę w Fakturowni…" (owner only, check screen),
+  paid status read back, KSeF status and "nie ma jej w Fakturowni" on a sale's page. First real invoice matched.
 
 ## In progress
-- **Fakturownia** (branch `claude/fakturownia-issue`; plan `docs/FAKTUROWNIA.md`): the middleman is live
-  (kraken-fakturownia.krakcoffee.workers.dev, all four secrets set, 2026-11-28). In Kraken: "Wystaw fakturę w
-  Fakturowni…" with a check screen (owner only), and paid status read back (data version 17). Next: the owner's first
-  real invoice; then remove localhost from the middleman.
+- **A client's sales** (branch `claude/client-sales`): the client's page lists its sales and totals.
+- Waiting on the owner: the next real invoice, to check Krak's bank account (secret `FAKTUROWNIA_BANK_ACCOUNT`) and
+  the gross rounding with prices in grosze; then remove localhost from the middleman.
 
 ## Next steps (owner decides the order)
 1. Filters and pages on the other lists (owner wants Roasts first, then the rest once happy).
@@ -33,8 +34,7 @@ Snapshot of where work stopped. Rewritten at the end of each session; see `CLAUD
 3. Offer PDF straight to Google Drive (needs a PDF library).
 4. Hand overrides of a discounted price (requirements section 5): probably not needed any more (special prices
    cover it); owner to decide whether to drop it.
-5. Connect to Fakturownia: decided how (`docs/FAKTUROWNIA.md`, 2026-11-27) and the invoice price rules (REQUIREMENTS
-   section 4), not built; first decide what it should do.
+5. Which clients to contact (owner, 2026-11-28; REQUIREMENTS section 4): to decide how, starting from plain facts.
 6. A product made from the same coffee over several deliveries (FIFO, e.g. the new GWATEMALA): REQUIREMENTS section 6,
    "A product's beans", later (owner, 2026-11-27).
 

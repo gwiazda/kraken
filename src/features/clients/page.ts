@@ -22,6 +22,11 @@ export interface ClientsPageDeps {
   products: ProductsRepository;
   lots: LotsRepository;
   roasts: RoastsRepository;
+  /**
+   * The client's sales (owner, 2026-11-28), from the Sales feature (main.ts passes it, as Sales itself reads Clients).
+   * `errorNodes`: Google's error with its buttons, as on the rest of the page.
+   */
+  salesSection: (client: Client, errorNodes: (error: unknown, retry: () => void, retryLabel: string, show: (e: unknown) => void, mayHaveSaved: boolean) => Node[]) => Node;
   whoAmI: () => Promise<string>;
   /** Runs an action that talks to Google, renewing the sign-in first if needed. Call it inside a click. */
   withGoogle: <T>(action: () => Promise<T>) => Promise<T>;
@@ -51,13 +56,14 @@ export function showClientsPage(root: HTMLElement, deps: ClientsPageDeps, note?:
 
   const render = (...children: (Node | string)[]) => root.replaceChildren(...children);
 
-  function errorNodes(error: unknown, retry: () => void, retryLabel: string, show: (e: unknown) => void, mayHaveSaved: boolean, reloadLabel = 'Odśwież klientów'): Node[] {
+  /** `tryAgain`: what "Spróbuj ponownie" does after a failed read (a section of the client's page reads only itself again). */
+  function errorNodes(error: unknown, retry: () => void, retryLabel: string, show: (e: unknown) => void, mayHaveSaved: boolean, reloadLabel = 'Odśwież klientów', tryAgain = () => load(undefined, true)): Node[] {
     return googleErrorNodes(error, deps, {
       retry,
       retryLabel,
       show,
       ...(mayHaveSaved ? {} : { signedOutNote: 'Nic nie zostało utracone.' }),
-      other: { label: mayHaveSaved ? reloadLabel : 'Spróbuj ponownie', action: () => load(undefined, true), mayHaveSaved },
+      other: { label: mayHaveSaved ? reloadLabel : 'Spróbuj ponownie', action: mayHaveSaved ? () => load(undefined, true) : tryAgain, mayHaveSaved },
     });
   }
 
@@ -255,8 +261,10 @@ export function showClientsPage(root: HTMLElement, deps: ClientsPageDeps, note?:
       event.preventDefault();
       if (!saveButton.disabled) save();
     });
+    const sectionErrors = (error: unknown, retry: () => void, label: string, show: (e: unknown) => void, mayHaveSaved: boolean) =>
+      errorNodes(error, retry, label, show, mayHaveSaved, 'Odśwież klientów (bez tego formularza)', retry);
     const prices = client
-      ? pricesSection(client, { ...deps, errorNodes: (error, retry, label, show, mayHaveSaved) => errorNodes(error, retry, label, show, mayHaveSaved, 'Odśwież klientów (bez tego formularza)') })
+      ? pricesSection(client, { ...deps, errorNodes: sectionErrors })
       : el('p', { class: 'muted small' }, 'Najpierw zapisz klienta; potem kliknij go na liście, aby dodać ceny specjalne.');
 
     render(
@@ -266,6 +274,7 @@ export function showClientsPage(root: HTMLElement, deps: ClientsPageDeps, note?:
       ...(client ? client.problems.map((text) => message(text, 'error')) : []),
       banner,
       formNode,
+      ...(client ? [deps.salesSection(client, sectionErrors)] : []),
       prices,
     );
     inputs.name.focus();

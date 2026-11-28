@@ -289,6 +289,16 @@ would need a large extra library, so Kraken reads the JSON files instead (same d
   2026-11-28: only there, not in the list; read from Fakturownia each visit, not stored), and says when Fakturownia no
   longer has it ("nie ma jej w Fakturowni", e.g. deleted there), leaving the owner to set the sale back to "Faktura do
   wystawienia" or delete it.
+- **A client's sales** (owner, 2026-11-28: "when I open a client's details I would like to know how much I sold to
+  them, the list of invoices"): the client's page (Clients → click the client) has a **Sprzedaż** section, read only:
+  the totals ("3 sprzedaże · 4 kg · 324 zł netto · 398,52 zł brutto") and each sale, newest first, with its date,
+  invoice number (a link to the invoice in Fakturownia when Kraken issued it), status, kg of coffee (free bags left
+  out), net and gross (each line's gross to the grosz, as on the invoice). Samples and own use are not sales, and
+  deleted sales are left out. A sale without saved prices counts in the kg but not in the amounts, and the section
+  says so.
+- **Next, owner-requested (2026-11-28): which clients to contact.** Somewhere Kraken should help the owners keep up
+  with clients worth contacting (e.g. no order for a while, a sample with no order since). Not decided yet: with few
+  orders so far, Kraken cannot learn each client's rhythm, so it starts from plain facts (last order, days since).
 
 ---
 

@@ -4,7 +4,7 @@
 import { formatKg, formatPln, formatWholePln } from '../../core/numbers';
 import { formatBagSize } from '../../domain/bagSizes';
 import { formatPercent } from '../../domain/percent';
-import { grossOf, netOf, roundGrosze } from '../../domain/prices';
+import { lineGross, netOf, roundGrosze } from '../../domain/prices';
 import { formatDate, localDate } from '../../core/dates';
 import { count } from '../../core/polish';
 import { DATE_LABELS, KIND_LABELS, STATUS_LABELS, bagCount, isDeleted, linesOf, sortSales, type InvoiceStatus, type Sale, type SaleKind, type SaleLine } from './model';
@@ -151,18 +151,86 @@ export function saleFacts(sale: Sale): Fact[] {
 }
 
 /**
- * A sale's saved net total (owner, 2026-11-27), "1 472 zł"; '' for a sample or own use, and for a sale with a line
- * (not free) that has no saved price (e.g. saved before prices existed: open it and save it again).
+ * A sale's saved totals in grosze (owner, 2026-11-27): net, and gross (each line's gross to the grosz, added up as on
+ * the invoice). Free bags are not counted. Null for a sample or own use, and for a sale with a line (not free) that has
+ * no saved price (e.g. saved before prices existed: open it and save it again).
  */
-export function savedNet(sale: Pick<Sale, 'kind'>, lines: readonly Pick<SaleLine, 'free' | 'bags' | 'unitNetGrosze'>[]): string {
-  if (sale.kind !== 'sale' || lines.length === 0) return '';
-  let total = 0;
+export function savedTotals(
+  sale: Pick<Sale, 'kind'>,
+  lines: readonly Pick<SaleLine, 'free' | 'bags' | 'unitNetGrosze'>[],
+  vatTenths: number,
+): { net: number; gross: number } | null {
+  if (sale.kind !== 'sale' || lines.length === 0) return null;
+  let net = 0;
+  let gross = 0;
   for (const l of lines) {
     if (l.free) continue;
-    if (l.unitNetGrosze === null || l.bags === null) return '';
-    total += l.unitNetGrosze * l.bags;
+    if (l.unitNetGrosze === null || l.bags === null) return null;
+    net += l.unitNetGrosze * l.bags;
+    gross += lineGross(l.unitNetGrosze * l.bags, vatTenths);
   }
-  return formatWholePln(total);
+  return { net, gross };
+}
+
+/** A sale's saved net total, "1 472 zł"; '' when savedTotals has none. */
+export function savedNet(sale: Pick<Sale, 'kind'>, lines: readonly Pick<SaleLine, 'free' | 'bags' | 'unitNetGrosze'>[]): string {
+  const totals = savedTotals(sale, lines, 0);
+  return totals ? formatWholePln(totals.net) : '';
+}
+
+/** One sale on a client's page (owner, 2026-11-28: "how much I sold to them, the list of invoices"). */
+export interface ClientSaleRow {
+  readonly sale: Sale;
+  readonly date: string;
+  /** The invoice's number; '' before it is issued. */
+  readonly invoice: string;
+  readonly status: string;
+  /** The coffee on the invoice, without free bags: "12,5 kg"; '' when a line cannot be read. */
+  readonly kg: string;
+  /** "1 472 zł" / "1 810,56 zł"; '' when the sale is not fully priced. */
+  readonly net: string;
+  readonly gross: string;
+}
+
+/**
+ * A client's sales, newest first, without deleted ones (samples and own use are not sales), and the totals of those:
+ * "3 sprzedaże · 12,5 kg · 1 472 zł netto · 1 810,56 zł brutto". `incomplete`: sales only partly in the totals (no
+ * saved prices: left out of the amounts; a line whose size or bags cannot be read: left out of the kg).
+ */
+export function clientSales(
+  sales: readonly Sale[],
+  lines: readonly SaleLine[],
+  clientId: string,
+  vatTenths: number,
+): { rows: ClientSaleRow[]; summary: string; incomplete: number } {
+  const own = sortSales(sales.filter((s) => !isDeleted(s) && s.kind === 'sale' && s.clientId === clientId));
+  let grams = 0;
+  let net = 0;
+  let gross = 0;
+  let incomplete = 0;
+  const rows = own.map((sale): ClientSaleRow => {
+    const saleLines = linesOf(lines, sale.id);
+    const paid = saleLines.filter((l) => !l.free);
+    const saleGrams = paid.every((l) => l.grams !== null && l.bags !== null) ? paid.reduce((sum, l) => sum + (l.grams ?? 0) * (l.bags ?? 0), 0) : null;
+    grams += saleGrams ?? 0;
+    // A sale without lines (all removed) sold nothing; savedTotals has no total for it, as it has nothing to price.
+    const totals = saleLines.length === 0 ? { net: 0, gross: 0 } : savedTotals(sale, saleLines, vatTenths);
+    net += totals?.net ?? 0;
+    gross += totals?.gross ?? 0;
+    if (!totals || saleGrams === null) incomplete += 1;
+    const issued = sale.status === 'issued' || sale.status === 'paid';
+    return {
+      sale,
+      date: formatDate(sale.date),
+      invoice: issued ? sale.invoiceNumber : '',
+      status: sale.status ? STATUS_LABELS[sale.status] : '?',
+      kg: saleGrams === null ? '' : formatKg(saleGrams),
+      net: totals ? formatWholePln(totals.net) : '',
+      gross: totals ? formatPln(totals.gross) : '',
+    };
+  });
+  const summary = `${count(own.length, 'sprzedaż', 'sprzedaże', 'sprzedaży')} · ${formatKg(grams)} · ${formatWholePln(net)} netto · ${formatPln(gross)} brutto`;
+  return { rows, summary, incomplete };
 }
 
 export interface PriceRow {
@@ -191,7 +259,7 @@ export function priceView(
   discountName: (tenths: number) => string,
   vatTenths: number,
 ): { rows: PriceRow[]; summary: string; total: string; totalGross: string } {
-  const gross = (net: number) => formatPln(roundGrosze(grossOf(net, vatTenths)));
+  const gross = (net: number) => formatPln(lineGross(net, vatTenths));
   const rows = lines.map((line, i): PriceRow => {
     const price = pricing.lines[i] ?? { kind: 'missing' as const, reason: '' };
     const item = `${productName(line.productId) ?? '?'} ${line.grams === null ? '?' : formatBagSize(line.grams)}`;
@@ -209,6 +277,6 @@ export function priceView(
     summary: `${formatKg(pricing.weightGrams)} kawy na fakturze (bez gratisów) · ${discount}`,
     total: formatWholePln(pricing.totalNet),
     // Line by line, each line's gross to the grosz, as the invoice adds them up (src/features/sales/invoice.ts).
-    totalGross: formatPln(pricing.lines.reduce((sum, p) => sum + ('totalNet' in p ? roundGrosze(grossOf(p.totalNet, vatTenths)) : 0), 0)),
+    totalGross: formatPln(pricing.lines.reduce((sum, p) => sum + ('totalNet' in p ? lineGross(p.totalNet, vatTenths) : 0), 0)),
   };
 }
