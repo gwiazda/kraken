@@ -18,6 +18,12 @@ export const netOf = (gross: number, vatTenths: number) => (gross * 1000) / (100
 export const roundGrosze = (amount: number) => Math.round(amount + 1e-9);
 
 /**
+ * An invoice line's gross: its net total × (1 + VAT), rounded to the grosz, each line on its own (an invoice's gross
+ * total is its lines' gross added up, as Fakturownia shows it).
+ */
+export const lineGross = (net: number, vatTenths: number) => roundGrosze(grossOf(net, vatTenths));
+
+/**
  * An amount in grosze rounded to whole złoty, half up (74,50 → 75 zł; 74,49 → 74 zł). Gives grosze. It first rounds to
  * the grosz, as the screen shows it, so an amount shown as 74,50 zł always becomes 75 zł.
  */

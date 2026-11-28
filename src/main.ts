@@ -21,7 +21,7 @@ import { allocate, sheetRoastsRepository, showRoastsPage } from './features/roas
 import { lotLosses, sheetCostsRepository, showPackagingPage, validateLoss } from './features/costs';
 import { sheetClientsRepository, sheetSpecialPricesRepository, showClientsPage } from './features/clients';
 import { showOfferPage } from './features/offers';
-import { sheetSaleNotesRepository, sheetSalesRepository, showSalesPage } from './features/sales';
+import { clientSalesSection, sheetSaleNotesRepository, sheetSalesRepository, showSalesPage } from './features/sales';
 import { sheetProductsRepository, showPlannerPage, showProductsPage, type PlannerStart } from './features/products';
 import { showRoastimeSync } from './features/roastime';
 import { APP_SCHEMA_VERSION, MigrationError, createKrakenSpreadsheet, describeMetaProblem, inspectSpreadsheet, updatePlan, updateSpreadsheet } from './schema';
@@ -522,6 +522,8 @@ function showClients(info: SpreadsheetInfo, fromClick = false, move: HistoryMove
       products: sheetProductsRepository(client, info.id),
       lots: sheetLotsRepository(client, info.id),
       roasts: sheetRoastsRepository(client, info.id),
+      salesSection: (c, errorNodes) =>
+        clientSalesSection(c, { ...googleDeps(), repo: sheetSalesRepository(client, info.id), costs: sheetCostsRepository(client, info.id), errorNodes }),
       formOpened: () => record('client-form', currentScreen === 'client-form' ? 'replace' : 'push'),
       formClosed: () => {
         currentScreen = 'clients';

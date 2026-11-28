@@ -104,7 +104,7 @@ test that reads every import line), so CI fails if a rule is broken.
   also shows the wholesale prices and a comparison with the products; the prices table and the comparison table
   are shared in `priceTable.ts` (also used by a product's page);
   `clients`: Clients page (owner, 2026-11-19): short name, NIP (check digit validated), email, registered name
-  (CEIDG); no discount per client (owner 2026-11-27: the discount depends on the invoice's weight; the `discount_percent` column stays, unused); a name or NIP only once; **special prices**
+  (CEIDG); a client's page lists its sales with the totals (owner 2026-11-28; `sales/clientSection.ts`, passed in by `main.ts` because Sales reads Clients); no discount per client (owner 2026-11-27: the discount depends on the invoice's weight; the `discount_percent` column stays, unused); a name or NIP only once; **special prices**
   (owner, 2026-11-20; "Special prices" tab, migration 12): net price per client, product and size, set on the client's
   page (`pricesSection.ts`, costs from `loadProductsWithCosts` in products), used by the Offer;
   `sales`: Sales page (owner, 2026-11-19): sale / sample / own use, lines (product, size, bags, free; prices (owner 2026-11-27, `pricing.ts`: special price, else wholesale at the discount for the sale's weight; shown live, saved with the sale, migration 16; kept once the invoice is issued; the partner may see them; issuing an invoice is for the owner only); a sample 100/150/250 g, 150 g first, or any grams), the entry's page shows its client's name and CEIDG name read from Clients (owner 2026-11-24), follow-up notes on samples (`notesSection.ts`, "Sale notes" tab, migration 13),

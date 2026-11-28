@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { formatPln, formatWholePln } from '../../core/numbers';
+import { formatKg, formatPln, formatWholePln } from '../../core/numbers';
 import { lineFromFields, saleFromFields } from './model';
-import { bagsText, clientFacts, deletedEntryText, priceView, saleFacts, savedNet, saleRows, whoText } from './present';
+import { bagsText, clientFacts, clientSales, deletedEntryText, priceView, saleFacts, savedNet, savedTotals, saleRows, whoText } from './present';
 
 const sale = (row: number, o: Record<string, string> = {}) =>
   saleFromFields({ id: `S${row}`, date: '2026-11-19', kind: 'sale', client_id: 'C1', invoice_status: 'to_issue', created_by: 'partner@example.com', ...o }, row);
@@ -164,5 +164,54 @@ describe('prices on the screen (owner, 2026-11-27)', () => {
   it('says when the discount is the one on the issued invoice', () => {
     const view = priceView([], { weightGrams: 25_000, discountTenths: 150, discountKept: true, lines: [], totalNet: 0, complete: true }, () => 'X', () => 'Do 10 kg', 230);
     expect(view.summary).toBe('25\u00a0kg kawy na fakturze (bez gratisów) · rabat −15\u00a0% (jak na fakturze)');
+  });
+});
+
+describe('savedTotals', () => {
+  it('adds each line\'s gross to the grosz, as the invoice does, and leaves free bags out', () => {
+    // 3 × 10,01 zł = 30,03 zł net → 36,94 zł gross (36,9369); 1 × 0,99 zł → 1,22 zł (1,2177); free bag ignored
+    const lines = [line(2, 'S2', { unit_price_net_pln: '10.01' }), line(3, 'S2', { bags: '1', unit_price_net_pln: '0.99' }), line(4, 'S2', { free: 'yes', unit_price_net_pln: '' })];
+    expect(savedTotals(sale(2), lines, 230)).toEqual({ net: 3102, gross: 3694 + 122 });
+    expect(savedTotals(sale(2), [line(2, 'S2', { unit_price_net_pln: '' })], 230)).toBeNull();
+    expect(savedTotals(sale(3, { kind: 'sample', invoice_status: '' }), lines, 230)).toBeNull();
+  });
+});
+
+describe('clientSales', () => {
+  const sales = [
+    sale(2, { date: '2026-11-10', invoice_status: 'paid', invoice_number: 'FV 1/11/2026', invoice_date: '2026-11-11' }),
+    sale(3, { date: '2026-11-20', invoice_status: 'issued', invoice_number: 'FV 2/11/2026', invoice_date: '2026-11-21' }),
+    sale(4, { date: '2026-11-25' }), // to issue, not priced yet
+    sale(5, { kind: 'sample', invoice_status: '' }), // a sample: not a sale
+    sale(6, { client_id: 'C2' }), // another client
+    sale(7, { deleted_at: '2026-11-19T10:00:00.000Z' }),
+  ];
+  const lines = [
+    line(2, 'S2', { bags: '2', unit_price_net_pln: '100' }), // 2 kg, 200 zł net, 246 zł gross
+    line(3, 'S3', { bag_size_g: '250', bags: '4', unit_price_net_pln: '31' }), // 1 kg, 124 zł net, 152,52 zł gross
+    line(4, 'S3', { position: '2', bags: '1', free: 'yes', unit_price_net_pln: '' }), // free: not counted
+    line(5, 'S4', { bags: '1', unit_price_net_pln: '' }), // 1 kg, no price
+    line(6, 'S5'),
+    line(7, 'S6'),
+    line(8, 'S7'),
+  ];
+
+  it('lists the client\'s sales, newest first, with the invoice, kg and amounts', () => {
+    const { rows } = clientSales(sales, lines, 'C1', 230);
+    expect(rows.map((r) => [r.sale.id, r.date, r.invoice, r.status, r.kg, r.net, r.gross])).toEqual([
+      ['S4', '25.11.2026', '', 'Faktura do wystawienia', formatKg(1000), '', ''],
+      ['S3', '20.11.2026', 'FV 2/11/2026', 'Faktura wystawiona', formatKg(1000), formatWholePln(12400), formatPln(15252)],
+      ['S2', '10.11.2026', 'FV 1/11/2026', 'Opłacona', formatKg(2000), formatWholePln(20000), formatPln(24600)],
+    ]);
+  });
+
+  it('adds them up, counting the unpriced sale only in kg', () => {
+    const { summary, unpriced } = clientSales(sales, lines, 'C1', 230);
+    expect(summary).toBe(`3 sprzedaże · ${formatKg(4000)} · ${formatWholePln(32400)} netto · ${formatPln(39852)} brutto`);
+    expect(unpriced).toBe(1);
+  });
+
+  it('has nothing for a client without sales', () => {
+    expect(clientSales(sales, lines, 'C9', 230)).toEqual({ rows: [], summary: `0 sprzedaży · ${formatKg(0)} · ${formatWholePln(0)} netto · ${formatPln(0)} brutto`, unpriced: 0 });
   });
 });
