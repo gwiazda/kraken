@@ -3,8 +3,9 @@
 // its own (sales, and VAT from Packaging & discounts), so the client form never waits for it. Read only.
 
 import { count } from '../../core/polish';
+import { formatPercent } from '../../domain/percent';
 import { busy, cardTable, el, message } from '../../ui/dom';
-import { readSettings, type CostsRepository } from '../costs';
+import { DEFAULT_SETTINGS, readSettings, type CostsRepository } from '../costs';
 import { clientSales } from './present';
 import type { SalesRepository } from './repo';
 
@@ -12,13 +13,12 @@ export interface ClientSalesDeps {
   repo: SalesRepository;
   costs: CostsRepository;
   withGoogle: <T>(action: () => Promise<T>) => Promise<T>;
+  isSignedOut: (error: unknown) => boolean;
   isIgnorable: (error: unknown) => boolean;
+  describeError: (error: unknown) => string;
   /** Google's error with its buttons (sign in again, try again), as on the rest of the client's page. */
   errorNodes: (error: unknown, retry: () => void, retryLabel: string, show: (e: unknown) => void, mayHaveSaved: boolean) => Node[];
 }
-
-/** Until Packaging & discounts says otherwise (as on the Sales page). */
-const DEFAULT_VAT_TENTHS = 230;
 
 export function clientSalesSection(client: { id: string; name: string }, deps: ClientSalesDeps): HTMLElement {
   const body = el('div', {}, busy('Wczytuję sprzedaż…'));
@@ -27,17 +27,35 @@ export function clientSalesSection(client: { id: string; name: string }, deps: C
 
   function load(fromClick = false): void {
     show(busy('Wczytuję sprzedaż…'));
-    const all = () => Promise.all([deps.repo.load(), deps.costs.load()]);
+    // Only VAT comes from Packaging & discounts: if it cannot be read, the sales still show, with the default VAT (and
+    // a note), as on the Sales page.
+    const vat = () =>
+      deps.costs.load().then(
+        (costs) => {
+          const read = readSettings(costs.settings);
+          return { vatTenths: read.settings.vatTenths, problems: read.problems };
+        },
+        (error: unknown) => {
+          if (deps.isSignedOut(error) || deps.isIgnorable(error)) throw error;
+          return { vatTenths: DEFAULT_SETTINGS.vatTenths, problems: [`Nie udało się wczytać stawki VAT (${deps.describeError(error)}), więc brutto liczone jest z ${formatPercent(DEFAULT_SETTINGS.vatTenths)}.`] };
+        },
+      );
+    const all = () => Promise.all([deps.repo.load(), vat()]);
     (fromClick ? deps.withGoogle(all) : all())
-      .then(([stored, costs]) => {
+      .then(([stored, { vatTenths, problems }]) => {
         if (!section.isConnected) return; // the client's page was left meanwhile
-        const vatTenths = readSettings(costs.settings).settings.vatTenths ?? DEFAULT_VAT_TENTHS;
-        const { rows, summary, unpriced } = clientSales(stored.sales, stored.lines, client.id, vatTenths);
-        if (rows.length === 0) return show(el('p', { class: 'muted small' }, `Nie ma jeszcze sprzedaży dla ${client.name}.`));
+        const { rows, summary, incomplete } = clientSales(stored.sales, stored.lines, client.id, vatTenths);
+        // Rows of the Sales tabs Kraken could not read may belong to this client: the totals may then be too low.
+        const notes = [
+          ...problems.map((text) => message(text, 'error')),
+          ...(stored.problems.length > 0 ? [message('Kraken nie umie odczytać niektórych wierszy sprzedaży, więc sumy mogą być niepełne: szczegóły w zakładce Sprzedaż.', 'error')] : []),
+        ];
+        if (rows.length === 0) return show(...notes, el('p', { class: 'muted small' }, `Nie ma jeszcze sprzedaży dla ${client.name}.`));
         const amount = (text: string) => el('td', { class: 'num nowrap' }, text || el('span', { class: 'muted' }, '—'));
         show(
+          ...notes,
           el('p', { class: 'client-sales-total' }, el('strong', {}, summary)),
-          ...(unpriced > 0 ? [message(`Bez zapisanych cen, więc poza kwotami: ${count(unpriced, 'sprzedaż', 'sprzedaże', 'sprzedaży')}. Otwórz w Sprzedaży i kliknij Zapisz.`)] : []),
+          ...(incomplete > 0 ? [message(`Nie w pełni wliczone do sum (brak zapisanych cen albo wiersz, którego Kraken nie umie odczytać): ${count(incomplete, 'sprzedaż', 'sprzedaże', 'sprzedaży')}, w tabeli z „—”. Otwórz w Sprzedaży, sprawdź i kliknij Zapisz.`)] : []),
           el(
             'div',
             { class: 'table-wrap' },

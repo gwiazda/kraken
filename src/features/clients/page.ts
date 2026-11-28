@@ -56,13 +56,14 @@ export function showClientsPage(root: HTMLElement, deps: ClientsPageDeps, note?:
 
   const render = (...children: (Node | string)[]) => root.replaceChildren(...children);
 
-  function errorNodes(error: unknown, retry: () => void, retryLabel: string, show: (e: unknown) => void, mayHaveSaved: boolean, reloadLabel = 'Odśwież klientów'): Node[] {
+  /** `tryAgain`: what "Spróbuj ponownie" does after a failed read (a section of the client's page reads only itself again). */
+  function errorNodes(error: unknown, retry: () => void, retryLabel: string, show: (e: unknown) => void, mayHaveSaved: boolean, reloadLabel = 'Odśwież klientów', tryAgain = () => load(undefined, true)): Node[] {
     return googleErrorNodes(error, deps, {
       retry,
       retryLabel,
       show,
       ...(mayHaveSaved ? {} : { signedOutNote: 'Nic nie zostało utracone.' }),
-      other: { label: mayHaveSaved ? reloadLabel : 'Spróbuj ponownie', action: () => load(undefined, true), mayHaveSaved },
+      other: { label: mayHaveSaved ? reloadLabel : 'Spróbuj ponownie', action: mayHaveSaved ? () => load(undefined, true) : tryAgain, mayHaveSaved },
     });
   }
 
@@ -261,7 +262,7 @@ export function showClientsPage(root: HTMLElement, deps: ClientsPageDeps, note?:
       if (!saveButton.disabled) save();
     });
     const sectionErrors = (error: unknown, retry: () => void, label: string, show: (e: unknown) => void, mayHaveSaved: boolean) =>
-      errorNodes(error, retry, label, show, mayHaveSaved, 'Odśwież klientów (bez tego formularza)');
+      errorNodes(error, retry, label, show, mayHaveSaved, 'Odśwież klientów (bez tego formularza)', retry);
     const prices = client
       ? pricesSection(client, { ...deps, errorNodes: sectionErrors })
       : el('p', { class: 'muted small' }, 'Najpierw zapisz klienta; potem kliknij go na liście, aby dodać ceny specjalne.');

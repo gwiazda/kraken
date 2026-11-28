@@ -194,30 +194,30 @@ export interface ClientSaleRow {
 
 /**
  * A client's sales, newest first, without deleted ones (samples and own use are not sales), and the totals of those:
- * "3 sprzedaże · 12,5 kg · 1 472 zł netto · 1 810,56 zł brutto". `unpriced`: sales without saved prices, left out
- * of the amounts (not of the kg).
+ * "3 sprzedaże · 12,5 kg · 1 472 zł netto · 1 810,56 zł brutto". `incomplete`: sales only partly in the totals (no
+ * saved prices: left out of the amounts; a line whose size or bags cannot be read: left out of the kg).
  */
 export function clientSales(
   sales: readonly Sale[],
   lines: readonly SaleLine[],
   clientId: string,
   vatTenths: number,
-): { rows: ClientSaleRow[]; summary: string; unpriced: number } {
+): { rows: ClientSaleRow[]; summary: string; incomplete: number } {
   const own = sortSales(sales.filter((s) => !isDeleted(s) && s.kind === 'sale' && s.clientId === clientId));
   let grams = 0;
   let net = 0;
   let gross = 0;
-  let unpriced = 0;
+  let incomplete = 0;
   const rows = own.map((sale): ClientSaleRow => {
     const saleLines = linesOf(lines, sale.id);
     const paid = saleLines.filter((l) => !l.free);
     const saleGrams = paid.every((l) => l.grams !== null && l.bags !== null) ? paid.reduce((sum, l) => sum + (l.grams ?? 0) * (l.bags ?? 0), 0) : null;
     grams += saleGrams ?? 0;
-    const totals = savedTotals(sale, saleLines, vatTenths);
-    if (totals) {
-      net += totals.net;
-      gross += totals.gross;
-    } else unpriced += 1;
+    // A sale without lines (all removed) sold nothing; savedTotals has no total for it, as it has nothing to price.
+    const totals = saleLines.length === 0 ? { net: 0, gross: 0 } : savedTotals(sale, saleLines, vatTenths);
+    net += totals?.net ?? 0;
+    gross += totals?.gross ?? 0;
+    if (!totals || saleGrams === null) incomplete += 1;
     const issued = sale.status === 'issued' || sale.status === 'paid';
     return {
       sale,
@@ -230,7 +230,7 @@ export function clientSales(
     };
   });
   const summary = `${count(own.length, 'sprzedaż', 'sprzedaże', 'sprzedaży')} · ${formatKg(grams)} · ${formatWholePln(net)} netto · ${formatPln(gross)} brutto`;
-  return { rows, summary, unpriced };
+  return { rows, summary, incomplete };
 }
 
 export interface PriceRow {

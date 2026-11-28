@@ -182,6 +182,7 @@ describe('clientSales', () => {
     sale(2, { date: '2026-11-10', invoice_status: 'paid', invoice_number: 'FV 1/11/2026', invoice_date: '2026-11-11' }),
     sale(3, { date: '2026-11-20', invoice_status: 'issued', invoice_number: 'FV 2/11/2026', invoice_date: '2026-11-21' }),
     sale(4, { date: '2026-11-25' }), // to issue, not priced yet
+    sale(8, { date: '2026-11-01' }), // no lines left: sold nothing, not incomplete
     sale(5, { kind: 'sample', invoice_status: '' }), // a sample: not a sale
     sale(6, { client_id: 'C2' }), // another client
     sale(7, { deleted_at: '2026-11-19T10:00:00.000Z' }),
@@ -202,16 +203,24 @@ describe('clientSales', () => {
       ['S4', '25.11.2026', '', 'Faktura do wystawienia', formatKg(1000), '', ''],
       ['S3', '20.11.2026', 'FV 2/11/2026', 'Faktura wystawiona', formatKg(1000), formatWholePln(12400), formatPln(15252)],
       ['S2', '10.11.2026', 'FV 1/11/2026', 'Opłacona', formatKg(2000), formatWholePln(20000), formatPln(24600)],
+      ['S8', '01.11.2026', '', 'Faktura do wystawienia', formatKg(0), formatWholePln(0), formatPln(0)],
     ]);
   });
 
   it('adds them up, counting the unpriced sale only in kg', () => {
-    const { summary, unpriced } = clientSales(sales, lines, 'C1', 230);
-    expect(summary).toBe(`3 sprzedaże · ${formatKg(4000)} · ${formatWholePln(32400)} netto · ${formatPln(39852)} brutto`);
-    expect(unpriced).toBe(1);
+    const { summary, incomplete } = clientSales(sales, lines, 'C1', 230);
+    expect(summary).toBe(`4 sprzedaże · ${formatKg(4000)} · ${formatWholePln(32400)} netto · ${formatPln(39852)} brutto`);
+    expect(incomplete).toBe(1);
+  });
+
+  it('counts a sale whose weight cannot be read as incomplete, its price still counted', () => {
+    const { rows, summary, incomplete } = clientSales([sale(2)], [line(2, 'S2', { bag_size_g: 'abc', bags: '1', unit_price_net_pln: '50' })], 'C1', 230);
+    expect(rows.map((r) => [r.kg, r.net])).toEqual([['', formatWholePln(5000)]]);
+    expect(summary).toBe(`1 sprzedaż · ${formatKg(0)} · ${formatWholePln(5000)} netto · ${formatPln(6150)} brutto`);
+    expect(incomplete).toBe(1);
   });
 
   it('has nothing for a client without sales', () => {
-    expect(clientSales(sales, lines, 'C9', 230)).toEqual({ rows: [], summary: `0 sprzedaży · ${formatKg(0)} · ${formatWholePln(0)} netto · ${formatPln(0)} brutto`, unpriced: 0 });
+    expect(clientSales(sales, lines, 'C9', 230)).toEqual({ rows: [], summary: `0 sprzedaży · ${formatKg(0)} · ${formatWholePln(0)} netto · ${formatPln(0)} brutto`, incomplete: 0 });
   });
 });
