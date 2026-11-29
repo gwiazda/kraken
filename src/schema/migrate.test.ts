@@ -363,15 +363,35 @@ describe('version 17', () => {
 
   it('adds fakturownia_id and fakturownia_url to Sales, agreed on 2026-11-28', () => {
     expect(MIGRATIONS[15]?.steps).toEqual([{ kind: 'add-columns', tab: 'Sales', columns: ['fakturownia_id', 'fakturownia_url'] }]);
-    expect(APP_SCHEMA_VERSION).toBe(17);
   });
 
   it('updates a version 16 sheet with only the two header cells; every sale stays as it was', async () => {
     const google = sheetAt(16, [{ title: 'Sales', sheetId: 3, rows: [[...header], [...sale]] }]);
-    const result = await migrateSpreadsheet(googleSheetOps(google), ID, { backup: true, now, migrations: MIGRATIONS, appVersion: APP_SCHEMA_VERSION });
+    const result = await migrateSpreadsheet(googleSheetOps(google), ID, { backup: true, now, migrations: MIGRATIONS.slice(0, 16), appVersion: 17 });
     expect(result).toMatchObject({ fromVersion: 16, toVersion: 17 });
     expect(tab(google, 'Sales')?.rows).toEqual([[...header, 'fakturownia_id', 'fakturownia_url'], sale]);
     expect(tab(google, META_TAB)?.rows[2]).toEqual(['schema_version', '17']);
+  });
+});
+
+describe('version 18', () => {
+  const header = ['id', 'date', 'kind', 'client_id', 'created_at', 'updated_at', 'created_by', 'deleted_at'];
+  const sale = ['S1', '2026-11-20', 'sale', 'C1', '2026-11-20T10:00:00.000Z', '2026-11-20T10:00:00.000Z', 'owner@example.com', ''];
+
+  it('adds the Contacts tab, agreed on 2026-11-29', () => {
+    expect(MIGRATIONS[16]?.steps).toEqual([
+      { kind: 'add-tab', tab: 'Contacts', headers: ['id', 'client_id', 'place', 'kind', 'date', 'until', 'note', 'created_at', 'updated_at', 'created_by', 'deleted_at'] },
+    ]);
+    expect(APP_SCHEMA_VERSION).toBe(18);
+  });
+
+  it('updates a version 17 sheet with only the new tab; every sale stays as it was', async () => {
+    const google = sheetAt(17, [{ title: 'Sales', sheetId: 3, rows: [[...header], [...sale]] }]);
+    const result = await migrateSpreadsheet(googleSheetOps(google), ID, { backup: true, now, migrations: MIGRATIONS, appVersion: APP_SCHEMA_VERSION });
+    expect(result).toMatchObject({ fromVersion: 17, toVersion: 18 });
+    expect(tab(google, 'Sales')?.rows).toEqual([header, sale]);
+    expect(tab(google, 'Contacts')?.rows).toEqual([['id', 'client_id', 'place', 'kind', 'date', 'until', 'note', 'created_at', 'updated_at', 'created_by', 'deleted_at']]);
+    expect(tab(google, META_TAB)?.rows[2]).toEqual(['schema_version', '18']);
   });
 });
 

@@ -17,5 +17,6 @@ import { addProductStatus } from './014-add-product-status';
 import { addDiscountFromKg } from './015-add-discount-from-kg';
 import { addSalePrices } from './016-add-sale-prices';
 import { addSaleInvoiceLink } from './017-add-sale-invoice-link';
+import { addContacts } from './018-add-contacts';
 
-export const MIGRATIONS: readonly Migration[] = [addLots, addRoasts, addCosts, addPriceList, addProducts, addDiscounts, addProductBeans, addClients, addSales, addProductPosition, addSpecialPrices, addSaleNotes, addProductStatus, addDiscountFromKg, addSalePrices, addSaleInvoiceLink];
+export const MIGRATIONS: readonly Migration[] = [addLots, addRoasts, addCosts, addPriceList, addProducts, addDiscounts, addProductBeans, addClients, addSales, addProductPosition, addSpecialPrices, addSaleNotes, addProductStatus, addDiscountFromKg, addSalePrices, addSaleInvoiceLink, addContacts];

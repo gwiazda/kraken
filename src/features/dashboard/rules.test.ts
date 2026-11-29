@@ -16,8 +16,9 @@ const clients = [
   { id: 'C3', name: 'Stara', deleted: true },
 ];
 const products: Record<string, string> = { P1: 'KENIA' };
+/** The rows as who, reasons and days (what most tests check). */
 const contacts = (sales: ReturnType<typeof sale>[], lines: ReturnType<typeof line>[] = []) =>
-  contactsToMake(sales, lines, clients, (id) => products[id], TODAY);
+  contactsToMake(sales, lines, clients, (id) => products[id], TODAY).map(({ who, reasons, days }) => ({ who, reasons, days }));
 
 describe('contactsToMake: quiet clients', () => {
   it('flags a client with 1 or 2 orders after 30 days without one', () => {

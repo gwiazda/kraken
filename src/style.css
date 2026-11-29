@@ -2660,3 +2660,45 @@ select.list-filter {
 .dashboard-block + .dashboard-block {
   margin-top: 1.5rem;
 }
+
+.contact-help {
+  margin: 0.25rem 0 0.75rem;
+  padding-left: 1.2rem;
+}
+
+.contact-help li + li {
+  margin-top: 0.25rem;
+}
+
+.contact-last {
+  margin: 0.3rem 0 0;
+}
+
+.contact-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.contact-note {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.contact-note input {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.contact-snoozed {
+  margin-top: 1rem;
+}
+
+.contact-snoozed ul {
+  margin: 0.5rem 0 0;
+  padding-left: 1.2rem;
+}
