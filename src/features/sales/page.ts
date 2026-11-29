@@ -7,7 +7,6 @@
 import { formatDate, localDate } from '../../core/dates';
 import type { Fakturownia, FakturowniaRole, InvoiceState, IssuedInvoice } from '../../core/fakturownia';
 import { formatPln, formatWholePln, parseMoney } from '../../core/numbers';
-import { count } from '../../core/polish';
 import { formatPercent } from '../../domain/percent';
 import { BAG_SIZES_G, formatBagSize } from '../../domain/bagSizes';
 import { busy, button, cardTable, clickableRow, el, infoTip, message } from '../../ui/dom';
@@ -47,7 +46,8 @@ import {
 } from './model';
 import { FILTERS, bagsText, clientFacts, deletedEntryText, priceView, saleFacts, saleRows, type ClientInfo, type SaleRow, type SalesFilter } from './present';
 import { linesToPrice, priceCells, priceEntry, pricingDataFrom } from './pricing';
-import { cardDiffers, chooseClient, invoiceDraft, invoiceIdsToAsk, issuedFields, ksefState, paidUpdates, pricesUpToDate, type InvoiceDraft } from './invoice';
+import { cardDiffers, chooseClient, invoiceDraft, issuedFields, ksefState, pricesUpToDate, type InvoiceDraft } from './invoice';
+import { paidNote, readBackPaid } from './paidSync';
 import { lastNotes, type SaleNote } from './modelNotes';
 import { notesSection } from './notesSection';
 import type { SalesRepository } from './repo';
@@ -204,37 +204,14 @@ export function showSalesPage(root: HTMLElement, deps: SalesPageDeps, note?: str
   async function askFakturownia(): Promise<void> {
     if (invoicesAsked || !(await learnRole())) return;
     invoicesAsked = true;
-    const chunks = invoiceIdsToAsk(sales, today());
-    if (chunks.length === 0) return;
-    let written = 0;
-    try {
-      // One batch after another (the middleman asks Fakturownia four at a time), gentle on Fakturownia.
-      // Each batch is kept as it arrives, so a later one failing never hides what the earlier ones said.
-      const states: InvoiceState[] = [];
-      for (const ids of chunks) {
-        const answer = await deps.fakturownia.readInvoices(ids);
-        states.push(...answer.states);
-        for (const st of answer.states) invoiceStates.set(st.id, st);
-        for (const id of answer.missing) missingInvoices.add(id);
-        statesKnown?.(); // an open sale's page shows its invoice's state as soon as its batch is known
-      }
-      const updates = paidUpdates(sales, states);
-      if (updates.length === 0) return;
-      appBusy(true);
-      try {
-        for (const u of updates) {
-          await deps.repo.update(u.sale, u.fields, deps.now());
-          written += 1;
-        }
-      } finally {
-        appBusy(false);
-      }
-    } catch {
-      // The rest is tried again the next time Sales opens.
-    }
+    const written = await readBackPaid(sales, today(), { ...deps, busy: appBusy }, (answer) => {
+      for (const st of answer.states) invoiceStates.set(st.id, st);
+      for (const id of answer.missing) missingInvoices.add(id);
+      statesKnown?.(); // an open sale's page shows its invoice's state as soon as its batch is known
+    });
     if (written === 0 || !root.isConnected) return;
     // What was written is shown (also after a failure partway), without breaking off anything going on on the list.
-    const note = `Fakturownia: ${count(written, 'sprzedaż opłacona', 'sprzedaże opłacone', 'sprzedaży opłaconych')} (zmieniono na „Opłacona”).`;
+    const note = paidNote(written);
     const listBusy = busyCount > 0 || root.querySelector('.sales-table tr.confirm-row:not([hidden])') !== null;
     if (onList && !listBusy) load(note);
     else reloadNote = note;

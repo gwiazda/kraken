@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatDate, formatDateTime, localDate } from './dates';
+import { daysBetween, formatDate, formatDateTime, localDate } from './dates';
 
 describe('localDate', () => {
   it('uses the local calendar date with leading zeros', () => {
@@ -18,5 +18,16 @@ describe('formatDate', () => {
 
   it('writes a date and time in local time', () => {
     expect(formatDateTime(new Date(2026, 10, 20, 9, 5))).toBe('20.11.2026 09:05');
+  });
+});
+
+describe('daysBetween', () => {
+  it('counts calendar days, across months, years and the clock change', () => {
+    expect(daysBetween('2026-11-20', '2026-11-29')).toBe(9);
+    expect(daysBetween('2026-10-12', '2026-11-29')).toBe(48);
+    expect(daysBetween('2026-12-30', '2027-01-02')).toBe(3);
+    expect(daysBetween('2026-10-24', '2026-10-26')).toBe(2); // the clock goes back on 25.10
+    expect(daysBetween('2026-11-29', '2026-11-20')).toBe(-9);
+    expect(daysBetween('2026-11-29', '2026-11-29')).toBe(0);
   });
 });

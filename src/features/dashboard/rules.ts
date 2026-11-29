@@ -1,0 +1,175 @@
+// The Pulpit's rules (owner, 2026-11-29: "a one stop shop to see the most important information"; REQUIREMENTS
+// section 8). Two blocks, both worked out from the sales as saved, nothing stored:
+// - "Do kontaktu": clients worth a call or a message, each with its reasons: no order for a while, a sample with no
+//   order since, a first order a week ago. Plain rules from dates (owner, 2026-11-28: few orders yet, so no guessing);
+// - "Do zapłaty": invoices issued and not paid, the oldest past due first.
+// Pure: no Google, no screen.
+
+import { addDays, daysBetween, formatDate, isValidDate } from '../../core/dates';
+import { formatPln } from '../../core/numbers';
+import { count } from '../../core/polish';
+import { formatBagSize } from '../../domain/bagSizes';
+import { isSaleDeleted, linesOf, savedTotals, type Sale, type SaleLine } from '../sales';
+
+/** No order for this many days: worth a call (a client with fewer than 3 orders). */
+export const QUIET_DAYS = 30;
+/** With 3 or more orders, the client's own rhythm: quiet after 1.5 × their usual gap, but never before 14 days. */
+const RHYTHM_FACTOR = 1.5;
+const RHYTHM_MIN_DAYS = 14;
+/**
+ * Sales within a week of an order's first day count as that one order (owner's data, 2026-11-29: one order was
+ * invoiced in five invoices over a week), so "usually orders every 2 days" never comes from that.
+ */
+export const SAME_ORDER_DAYS = 7;
+/** A sample with no order since: shown from 7 days after it was left until 60 days (then it is old news). */
+export const SAMPLE_FROM_DAYS = 7;
+export const SAMPLE_UNTIL_DAYS = 60;
+/** A first order: ask how the coffee is going, from 7 to 21 days after it (later, the quiet rule takes over). */
+export const FIRST_ORDER_FROM_DAYS = 7;
+export const FIRST_ORDER_UNTIL_DAYS = 21;
+/** Days to pay an invoice (as Kraken issues them; docs/FAKTUROWNIA.md). */
+export const PAYMENT_DAYS = 14;
+
+export interface ClientRef {
+  readonly id: string;
+  readonly name: string;
+  readonly deleted: boolean;
+}
+
+export interface ContactRow {
+  /** The client's name, or a place typed in for a sample ("Café X (nie jest klientem)"). */
+  readonly who: string;
+  /** One sentence each, e.g. "Brak zamówienia od 48 dni (ostatnie 12.10.2026)". */
+  readonly reasons: readonly string[];
+  /** The longest wait among the reasons, in days: the list shows the longest first. */
+  readonly days: number;
+}
+
+/** "1 dzień", "5 dni". */
+export const dni = (n: number) => count(n, 'dzień', 'dni', 'dni');
+
+/** The middle value (for an even count, the lower of the two middle ones, rounded down: a cautious rhythm). */
+const median = (values: readonly number[]) => [...values].sort((a, b) => a - b)[Math.floor((values.length - 1) / 2)] ?? 0;
+
+/**
+ * Who to contact today, longest wait first. `clients`: Klienci (a deleted client is left out); `productName` for
+ * a sample's coffee; `today` YYYY-MM-DD.
+ */
+export function contactsToMake(
+  sales: readonly Sale[],
+  lines: readonly SaleLine[],
+  clients: readonly ClientRef[],
+  productName: (id: string) => string | undefined,
+  today: string,
+): ContactRow[] {
+  // A sale dated later than today (an order for next week) still counts as ordered: no reason then. A date Kraken
+  // cannot read is left out (Sales lists it as a problem).
+  const active = sales.filter((s) => !isSaleDeleted(s) && isValidDate(s.date));
+  const rows = new Map<string, { who: string; reasons: string[]; days: number }>();
+  const add = (key: string, who: string, reason: string, days: number) => {
+    const row = rows.get(key) ?? { who, reasons: [], days: 0 };
+    row.reasons.push(reason);
+    row.days = Math.max(row.days, days);
+    rows.set(key, row);
+  };
+
+  for (const client of clients) {
+    if (client.deleted) continue;
+    const dates = active.filter((s) => s.kind === 'sale' && s.clientId === client.id).map((s) => s.date).sort();
+    const last = dates[dates.length - 1];
+    if (last === undefined) continue;
+    // The orders: the day each began. A sale within SAME_ORDER_DAYS of that day belongs to the same order (measured
+    // from the order's first day, so a client ordering every few days is never one endless order).
+    const orders: string[] = [];
+    for (const d of dates) {
+      const started = orders[orders.length - 1];
+      if (started === undefined || daysBetween(started, d) > SAME_ORDER_DAYS) orders.push(d);
+    }
+    const days = daysBetween(last, today);
+    if (orders.length === 1 && days >= FIRST_ORDER_FROM_DAYS && days <= FIRST_ORDER_UNTIL_DAYS) {
+      add(client.id, client.name, `Pierwsze zamówienie ${dni(days)} temu (${formatDate(last)}): zapytaj, jak smakuje kawa.`, days);
+      continue;
+    }
+    const gaps = orders.slice(1).map((d, i) => daysBetween(orders[i] ?? d, d));
+    const usual = orders.length >= 3 ? median(gaps) : null;
+    const quietAfter = usual === null ? QUIET_DAYS : Math.max(RHYTHM_MIN_DAYS, Math.round(usual * RHYTHM_FACTOR));
+    if (days >= quietAfter) {
+      add(client.id, client.name, `Brak zamówienia od ${dni(days)} (ostatnie ${formatDate(last)})${usual === null ? '' : `, zwykle zamawia co ok. ${dni(usual)}`}.`, days);
+    }
+  }
+
+  const clientById = new Map(clients.map((c) => [c.id, c]));
+  for (const sample of active) {
+    if (sample.kind !== 'sample') continue;
+    const days = daysBetween(sample.date, today);
+    if (days < SAMPLE_FROM_DAYS || days > SAMPLE_UNTIL_DAYS) continue;
+    const what = linesOf(lines, sample.id)
+      .map((l) => `${productName(l.productId) ?? '?'}${l.grams === null ? '' : ` ${formatBagSize(l.grams)}`}`)
+      .join(', ');
+    const reason = `Próbka ${dni(days)} temu (${formatDate(sample.date)}${what ? `, ${what}` : ''}), bez zamówienia od tego czasu.`;
+    if (sample.clientId) {
+      const client = clientById.get(sample.clientId);
+      if (!client || client.deleted) continue;
+      const orderedSince = active.some((s) => s.kind === 'sale' && s.clientId === client.id && s.date >= sample.date);
+      if (!orderedSince) add(client.id, client.name, reason, days);
+    } else if (sample.place.trim() !== '') {
+      const place = sample.place.trim();
+      add(`place:${place.toLowerCase()}`, `${place} (nie jest klientem)`, reason, days);
+    }
+  }
+
+  return [...rows.values()].sort((a, b) => b.days - a.days || a.who.localeCompare(b.who, 'pl'));
+}
+
+export interface UnpaidRow {
+  readonly sale: Sale;
+  readonly who: string;
+  readonly invoice: string;
+  /** "430,97 zł"; '' when the sale has no saved prices. */
+  readonly gross: string;
+  /** "08.12.2026"; '' without an invoice date. */
+  readonly due: string;
+  /** Days past the due date (0 when not yet due or unknown). */
+  readonly overdueDays: number;
+}
+
+/**
+ * Invoices issued and not yet paid (owner, 2026-11-29: "Do zapłaty"), the longest past due first, then the soonest
+ * due. Due = invoice date + 14 days (Kraken's rule; an invoice made by hand in Fakturownia may have had another); none
+ * when the invoice date cannot be read. The gross total leaves out invoices without saved prices, and says so.
+ */
+export function unpaidInvoices(
+  sales: readonly Sale[],
+  lines: readonly SaleLine[],
+  clientName: (id: string) => string | undefined,
+  vatTenths: number,
+  today: string,
+): { rows: UnpaidRow[]; summary: string } {
+  let gross = 0;
+  let overdue = 0;
+  let unpriced = 0;
+  const rows = sales
+    .filter((s) => !isSaleDeleted(s) && s.kind === 'sale' && s.status === 'issued')
+    .map((sale): UnpaidRow => {
+      const totals = savedTotals(sale, linesOf(lines, sale.id), vatTenths);
+      gross += totals?.gross ?? 0;
+      if (!totals) unpriced += 1;
+      const due = isValidDate(sale.invoiceDate) ? addDays(sale.invoiceDate, PAYMENT_DAYS) : '';
+      const overdueDays = due ? Math.max(0, daysBetween(due, today)) : 0;
+      if (overdueDays > 0) overdue += 1;
+      return {
+        sale,
+        who: clientName(sale.clientId) ?? '?',
+        invoice: sale.invoiceNumber,
+        gross: totals ? formatPln(totals.gross) : '',
+        due: formatDate(due),
+        overdueDays,
+      };
+    })
+    .sort((a, b) => b.overdueDays - a.overdueDays || a.sale.invoiceDate.localeCompare(b.sale.invoiceDate));
+  const summary =
+    rows.length === 0
+      ? ''
+      : `${count(rows.length, 'faktura', 'faktury', 'faktur')} · ${formatPln(gross)} brutto${unpriced > 0 ? ` (${count(unpriced, 'faktura', 'faktury', 'faktur')} bez zapisanych cen poza kwotą)` : ''}${overdue > 0 ? ` · ${overdue} po terminie` : ''}`;
+  return { rows, summary };
+}

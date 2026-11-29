@@ -21,6 +21,7 @@ import { allocate, sheetRoastsRepository, showRoastsPage } from './features/roas
 import { lotLosses, sheetCostsRepository, showPackagingPage, validateLoss } from './features/costs';
 import { sheetClientsRepository, sheetSpecialPricesRepository, showClientsPage } from './features/clients';
 import { showOfferPage } from './features/offers';
+import { showDashboardPage } from './features/dashboard';
 import { clientSalesSection, sheetSaleNotesRepository, sheetSalesRepository, showSalesPage } from './features/sales';
 import { sheetProductsRepository, showPlannerPage, showProductsPage, type PlannerStart } from './features/products';
 import { showRoastimeSync } from './features/roastime';
@@ -109,8 +110,9 @@ window.addEventListener('popstate', (event) => {
   if (screen === 'settings') showSettings(info, 'none');
   else if (screen === 'packaging') showPackaging(info, false, 'none');
   else if (screen === 'offer') showOffer(info, false, 'none');
-  else if (screen === 'sales' || screen === 'sale-form') {
-    if (screen === 'sale-form') window.history.replaceState(stateFor('sales'), '', '#sales');
+  else if (screen === 'sales') showSales(info, false, 'none');
+  else if (screen === 'sale-form') {
+    window.history.replaceState(stateFor('sales'), '', '#sales');
     showSales(info, false, 'none');
   }
   else if (screen === 'clients' || screen === 'client-form') {
@@ -130,11 +132,11 @@ window.addEventListener('popstate', (event) => {
   } else if (screen === 'lots' || screen === 'lot-form') {
     if (screen === 'lot-form') window.history.replaceState(stateFor('lots'), '', '#lots');
     showLots(info, undefined, false, 'none');
-  } else showSales(info, false, 'none'); // the home screen
+  } else showDashboard(info, false, 'none'); // the home screen
 });
 
 /** A screen of the connected app: a small menu bar on top, the page below. */
-type MenuTab = 'lots' | 'roasts' | 'products' | 'planner' | 'offer' | 'sales' | 'clients' | 'packaging' | 'settings';
+type MenuTab = 'dashboard' | 'lots' | 'roasts' | 'products' | 'planner' | 'offer' | 'sales' | 'clients' | 'packaging' | 'settings';
 
 function showApp(info: SpreadsheetInfo, active: MenuTab): HTMLElement {
   resume = null;
@@ -150,7 +152,10 @@ function showApp(info: SpreadsheetInfo, active: MenuTab): HTMLElement {
   const links = el(
     'div',
     { class: 'nav-links', id: 'nav-links' },
-    // Sales first: Kraken opens on it (owner, 2026-11-20).
+    // The Pulpit first: Kraken opens on it (owner, 2026-11-29), then Sales (the partner records sales on the go).
+    tab('Pulpit', 'dashboard', () => {
+      if (!saving) showDashboard(info, true, menuMove('dashboard'));
+    }),
     tab('Sprzedaż', 'sales', () => {
       if (!saving) showSales(info, true, menuMove('sales'));
     }),
@@ -334,7 +339,7 @@ async function connect(id: string, note?: string): Promise<void> {
       return;
     }
     remember(info.id);
-    showSales(info, false, 'replace', note); // Sales first (owner, 2026-11-20: the partner records sales on the go)
+    showDashboard(info, false, 'replace', note); // the Pulpit first (owner, 2026-11-29)
   });
 }
 
@@ -503,6 +508,24 @@ function showSales(info: SpreadsheetInfo, fromClick = false, move: HistoryMove =
         currentScreen = 'sales';
         leave('sale-form');
       },
+    },
+    note,
+    fromClick,
+  );
+}
+
+/** The Pulpit (owner, 2026-11-29): who to contact and what is still to be paid. Kraken opens on it. */
+function showDashboard(info: SpreadsheetInfo, fromClick = false, move: HistoryMove = 'push', note?: string): void {
+  record('dashboard', move);
+  showDashboardPage(
+    showApp(info, 'dashboard'),
+    {
+      ...googleDeps(),
+      sales: sheetSalesRepository(client, info.id),
+      clients: sheetClientsRepository(client, info.id),
+      products: sheetProductsRepository(client, info.id),
+      costs: sheetCostsRepository(client, info.id),
+      fakturownia: fakturowniaClient(client),
     },
     note,
     fromClick,
