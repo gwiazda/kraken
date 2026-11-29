@@ -296,9 +296,7 @@ would need a large extra library, so Kraken reads the JSON files instead (same d
   out), net and gross (each line's gross to the grosz, as on the invoice). Samples and own use are not sales, and
   deleted sales are left out. A sale without saved prices counts in the kg but not in the amounts, and the section
   says so.
-- **Next, owner-requested (2026-11-28): which clients to contact.** Somewhere Kraken should help the owners keep up
-  with clients worth contacting (e.g. no order for a while, a sample with no order since). Not decided yet: with few
-  orders so far, Kraken cannot learn each client's rhythm, so it starts from plain facts (last order, days since).
+- **Which clients to contact**: on the Pulpit (section 8).
 
 ---
 
@@ -634,3 +632,27 @@ is built. Today (data version 17): `_meta`, Lots, Roasts, Cost settings, Bag cos
 read), Products, Discounts, Product beans, Clients, Sales, Sale lines, Special prices (section 5, version 12), Sale
 notes (follow-up notes on samples, section 4, version 13); version 14 adds the products' `status` column, version 15 the discounts' `from_kg`, version 16 a sale's `discount_percent` and its lines' `price_kind`, version 17 a sale's `fakturownia_id` and `fakturownia_url`.
 - **[P]** You can still open and read the sheet directly. Editing it by hand is possible, but the app is the preferred way.
+
+---
+
+## 8. Pulpit (dashboard)
+
+Owner, 2026-11-29: "a one stop shop to see the most important information"; the clients worth contacting (asked
+2026-11-28). **[R]** A **Pulpit** tab, first in the menu; Kraken opens on it (before: Sales). Read only: worked out
+from the sales each time, nothing stored. Both owners see it. First version, two blocks (owner's choice):
+
+- **Do kontaktu**: one row per client (or place, for a sample left at a café that is not a client yet), with its
+  reasons, the longest wait first. Plain rules from dates (owner, 2026-11-28: few orders so far, so no guessing):
+  - **no order for a while**: 30 days or more since the last sale; a client with 3 or more sales gets its own
+    rhythm instead: 1.5 × its usual gap between orders (the median), never less than 14 days. Sales less than a
+    week apart count as one order (one order was once invoiced in five invoices over a week);
+  - **a sample with no order since**: from 7 to 60 days after the sample, while that client has no sale dated the
+    same day or later (a place that is not a client: always, in that window);
+  - **a first order**: 7 to 21 days after a client's only sale: ask how the coffee is going.
+  A sale dated in the future counts as ordered. Deleted clients and entries are left out.
+- **Do zapłaty**: invoices issued and not paid ("Faktura wystawiona"): number (linked to Fakturownia when Kraken
+  issued it), client, gross (each line's gross to the grosz, as on the invoice), due date = invoice date + 14 days,
+  and how many days past due; the longest past due first; on top how many, the gross total and how many past due.
+  An invoice made by hand in Fakturownia may have had another payment term.
+- Later, if wanted: mark a contact as done or snooze it (needs a tab to store it), sales this month vs last, sales
+  waiting for an invoice, top clients and coffees.

@@ -11,7 +11,7 @@ Snapshot of where work stopped. Rewritten at the end of each session; see `CLAUD
 - Products (the one place for prices, beans, cost of one bag), Product planner, Packaging & discounts.
 - Clients with special prices; Sales (sale / sample with any grams and follow-up notes / own use, invoice status);
   Offer (A4 preview, Save as PDF, "Use their special prices").
-- Every list opens by clicking a row; ⚙ Settings on the right of the menu; Kraken opens on Sales, the first tab.
+- Every list opens by clicking a row; ⚙ Settings on the right of the menu; Kraken opens on the Pulpit, the first tab (before 2026-11-29: Sales).
 - Roasts: search, a filter under every column, pages. Sales works on a phone.
 - **Polish screens**: every screen (#41–#44).
 
@@ -20,11 +20,13 @@ Snapshot of where work stopped. Rewritten at the end of each session; see `CLAUD
   W sprzedaży / Próbne / Wycofane (data version 14; only products on sale on the Offer) and Sales opening on
   "Faktura do wystawienia" (#50), no discount per client and the invoice price rules written down (#52), each
   discount's starting weight "od … kg" (#53), prices in Sales (#54), the Fakturownia middleman (#55).
+- A client's page lists its sales and totals (#62). The owner's invoices from Fakturownia (09–11/2026, Krak only)
+  imported once into the sheet (2026-11-29), with a backup copy first.
 - **Fakturownia** (#56–#61, `docs/FAKTUROWNIA.md`): "Wystaw fakturę w Fakturowni…" (owner only, check screen),
   paid status read back, KSeF status and "nie ma jej w Fakturowni" on a sale's page. First real invoice matched.
 
 ## In progress
-- **A client's sales** (branch `claude/client-sales`): the client's page lists its sales and totals.
+- **Pulpit** (branch `claude/contacts`): the first tab and start screen, with "Do kontaktu" and "Do zapłaty".
 - Waiting on the owner: the next real invoice, to check Krak's bank account (secret `FAKTUROWNIA_BANK_ACCOUNT`) and
   the gross rounding with prices in grosze; then remove localhost from the middleman.
 
@@ -34,7 +36,7 @@ Snapshot of where work stopped. Rewritten at the end of each session; see `CLAUD
 3. Offer PDF straight to Google Drive (needs a PDF library).
 4. Hand overrides of a discounted price (requirements section 5): probably not needed any more (special prices
    cover it); owner to decide whether to drop it.
-5. Which clients to contact (owner, 2026-11-28; REQUIREMENTS section 4): to decide how, starting from plain facts.
+5. Pulpit, later: mark a contact as done / snooze, this month vs last, top clients and coffees (REQUIREMENTS section 8).
 6. A product made from the same coffee over several deliveries (FIFO, e.g. the new GWATEMALA): REQUIREMENTS section 6,
    "A product's beans", later (owner, 2026-11-27).
 
