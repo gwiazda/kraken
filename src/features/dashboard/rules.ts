@@ -52,6 +52,8 @@ export interface ContactRow {
   readonly lastContact: ContactLog | null;
   /** Hidden from the list until this day ("Odłóż"); '' when not snoozed. */
   readonly snoozedUntil: string;
+  /** "Nie przypominaj": never on the list until brought back. */
+  readonly ignored: boolean;
 }
 
 /** "1 dzień", "5 dni". */
@@ -64,7 +66,7 @@ const median = (values: readonly number[]) => [...values].sort((a, b) => a - b)[
  * Who to contact today, longest wait first. `clients`: Klienci (a deleted client is left out); `productName` for
  * a sample's coffee; `today` YYYY-MM-DD; `contacts`: what was done about each (modelContacts.ts): a contact made
  * counts like an order for the quiet rule (the days start again from it) and settles the samples and the first order
- * before it; a snoozed row is still given, with `snoozedUntil` (the Pulpit lists it apart).
+ * before it; a snoozed or ignored row is still given, with `snoozedUntil` / `ignored` (the Pulpit leaves it out).
  */
 export function contactsToMake(
   sales: readonly Sale[],
@@ -138,7 +140,10 @@ export function contactsToMake(
   }
 
   return [...rows.values()]
-    .map((r) => ({ ...r, lastContact: contacts.get(r.key)?.lastContact ?? null, snoozedUntil: contacts.get(r.key)?.snoozedUntil ?? '' }))
+    .map((r) => {
+      const state = contacts.get(r.key);
+      return { ...r, lastContact: state?.lastContact ?? null, snoozedUntil: state?.snoozedUntil ?? '', ignored: (state?.ignored.length ?? 0) > 0 };
+    })
     .sort((a, b) => b.days - a.days || a.who.localeCompare(b.who, 'pl'));
 }
 

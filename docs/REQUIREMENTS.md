@@ -665,6 +665,9 @@ time; only what was done about a contact is stored (below). Both owners see it. 
     row shows "Ostatni kontakt: date – note" when it is back.
   - **Odłóż na 14 dni**: hides the row for 14 days without recording a contact (e.g. on holiday, or they will call).
     After that it is back if the reason still holds. Snoozed rows are listed under "Odłożone" with "Przywróć teraz".
-  - After either, "Cofnij" on top undoes it (soft delete). For a place that is not a client, the action is stored
+  - **Nie przypominaj** (owner, 2026-11-29: "ignore forever, with Przywróć teraz"), after a "Tak, nie przypominaj"
+    confirmation: the client (or place) never shows on the list again, e.g. the café closed or does not want to work
+    with Krak. All such are listed under "Bez przypomnień" (also when they have no reason today) with "Przywróć teraz".
+  - After any of them, "Cofnij" on top undoes it (soft delete). For a place that is not a client, the action is stored
     with the place's name (matched without capitals and spaces around).
 - Later, if wanted: sales this month vs last, sales waiting for an invoice, top clients and coffees.

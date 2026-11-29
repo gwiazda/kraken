@@ -9,9 +9,13 @@ const log = (o: Record<string, string>) => contactFromFields({ id: `K${++row}`, 
 const sale = (o: Record<string, string>) => saleFromFields({ id: `S${++row}`, date: '2026-10-01', kind: 'sale', client_id: 'C1', invoice_status: 'paid', ...o }, row);
 const clients = [{ id: 'C1', name: 'Café Nowa', deleted: false }];
 const rows = (sales: ReturnType<typeof sale>[], logs: ReturnType<typeof log>[]) =>
-  contactsToMake(sales, [], clients, () => 'KENIA', TODAY, contactStates(logs, TODAY)).map((r) => ({ who: r.who, reasons: r.reasons.length, snoozedUntil: r.snoozedUntil, note: r.lastContact?.note ?? '' }));
+  contactsToMake(sales, [], clients, () => 'KENIA', TODAY, contactStates(logs, TODAY)).map((r) => ({ who: r.who, reasons: r.reasons.length, snoozedUntil: r.snoozedUntil, note: r.lastContact?.note ?? '', ...(r.ignored ? { ignored: true } : {}) }));
 
 describe('contactFields', () => {
+  it('records "Nie przypominaj" with no end date and no note', () => {
+    expect(contactFields({ clientId: 'C1', place: '' }, 'ignored', TODAY, 'x')).toEqual({ client_id: 'C1', place: '', kind: 'ignored', date: TODAY, until: '', note: '' });
+  });
+
   it('records a contact with its note, or a 14-day snooze, for a client or a place', () => {
     expect(contactFields({ clientId: 'C1', place: '' }, 'contacted', TODAY, '  Zamówią w piątek ')).toEqual({ client_id: 'C1', place: '', kind: 'contacted', date: TODAY, until: '', note: 'Zamówią w piątek' });
     expect(contactFields({ clientId: '', place: ' Café X ' }, 'snoozed', TODAY, 'ignored')).toEqual({ client_id: '', place: 'Café X', kind: 'snoozed', date: TODAY, until: '2026-12-13', note: '' });
@@ -31,12 +35,15 @@ describe('contactStates', () => {
         log({ kind: 'snoozed', date: '2026-11-20', until: '2026-12-04' }),
         log({ kind: 'snoozed', date: '2026-11-10', until: '2026-11-24' }), // over
         log({ kind: 'weird' }),
+        log({ kind: 'ignored', date: '2026-11-01' }),
+        log({ kind: 'ignored', date: '2026-11-02', deleted_at: '2026-11-03T10:00:00.000Z' }), // brought back once
       ],
       TODAY,
     );
     expect(states.get('C1')?.lastContact?.note).toBe('newest');
     expect(states.get('C1')?.snoozedUntil).toBe('2026-12-04');
     expect(states.get('C1')?.snoozes).toHaveLength(1);
+    expect(states.get('C1')?.ignored).toHaveLength(1);
   });
 });
 
@@ -59,6 +66,12 @@ describe('contactsToMake with contacts', () => {
     const sample = sale({ kind: 'sample', invoice_status: '', date: '2026-11-15', client_id: '', place: 'Café X' });
     expect(rows([sample], [log({ client_id: '', place: 'café x', date: '2026-11-20' })])).toEqual([]);
     expect(rows([sample], [log({ date: '2026-11-20' })])).toHaveLength(1); // a contact with another client
+  });
+
+  it('an ignored row is still given, marked, however old the "Nie przypominaj" (the Pulpit leaves it out)', () => {
+    const quiet = [sale({ date: '2026-10-01' })];
+    expect(rows(quiet, [log({ kind: 'ignored', date: '2026-01-01' })])).toEqual([{ who: 'Café Nowa', reasons: 1, snoozedUntil: '', note: '', ignored: true }]);
+    expect(rows(quiet, [log({ kind: 'ignored', date: '2026-01-01', deleted_at: '2026-02-01T10:00:00.000Z' })])).toEqual([{ who: 'Café Nowa', reasons: 1, snoozedUntil: '', note: '' }]); // brought back
   });
 
   it('a snoozed row is still given, with the day it comes back (the Pulpit lists it apart)', () => {

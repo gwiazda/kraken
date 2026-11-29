@@ -71,7 +71,8 @@ export function showDashboardPage(root: HTMLElement, deps: DashboardPageDeps, no
     save(
       async () => {
         const stored = await deps.contacts.add(contactFields(row, kind, today, note), await deps.whoAmI(), deps.now());
-        const text = kind === 'contacted' ? `Zapisano kontakt: ${row.who}.` : `Odłożono: ${row.who}, do ${formatDate(stored.until)}.`;
+        const text =
+          kind === 'contacted' ? `Zapisano kontakt: ${row.who}.` : kind === 'snoozed' ? `Odłożono: ${row.who}, do ${formatDate(stored.until)}.` : `Bez przypomnień: ${row.who}. Przywrócisz w „Bez przypomnień” na dole listy.`;
         return { text, contacts: [stored] };
       },
       slot,
@@ -115,8 +116,13 @@ export function showDashboardPage(root: HTMLElement, deps: DashboardPageDeps, no
         const clientName = (id: string) => c.clients.find((x) => x.id === id)?.name;
         const states = contactStates(k.contacts, today);
         const all = contactsToMake(s.sales, s.lines, clients, productName, today, states);
-        const contacts = all.filter((r) => r.snoozedUntil === '');
-        const snoozed = all.filter((r) => r.snoozedUntil !== '');
+        const contacts = all.filter((r) => r.snoozedUntil === '' && !r.ignored);
+        const snoozed = all.filter((r) => r.snoozedUntil !== '' && !r.ignored);
+        // "Nie przypominaj": every such client or place, with or without a reason today (so it can always be brought back).
+        const ignored = [...states.values()]
+          .flatMap((st) => (st.ignored[0] ? [{ log: st.ignored[0], all: st.ignored }] : []))
+          .map(({ log, all: logs }) => ({ who: log.clientId ? (clientName(log.clientId) ?? '? (nie ma takiego klienta)') : `${log.place} (nie jest klientem)`, logs }))
+          .sort((a, b) => a.who.localeCompare(b.who, 'pl'));
         const unpaid = unpaidInvoices(s.sales, s.lines, clientName, vatTenths, today);
         const unreadable = s.problems.length + c.problems.length + k.problems.length > 0;
 
@@ -126,7 +132,14 @@ export function showDashboardPage(root: HTMLElement, deps: DashboardPageDeps, no
             actions.replaceChildren(
               button('Skontaktowano', ask, 'secondary'),
               button(`Odłóż na ${SNOOZE_DAYS} dni`, () => act(r, 'snoozed', today, '', actions), 'link'),
+              button('Nie przypominaj', ignore, 'link'),
             );
+          // For good, so asked once more (it can be undone in "Bez przypomnień").
+          const ignore = () => {
+            const no = button('Nie', normal, 'secondary');
+            actions.replaceChildren(el('span', {}, `Nie przypominać o ${r.who}, dopóki nie przywrócisz? `), button('Tak, nie przypominaj', () => act(r, 'ignored', today, '', actions), 'primary'), no);
+            no.focus();
+          };
           // "Skontaktowano" asks for an optional note first (e.g. "zamówią w piątek").
           const ask = () => {
             const input = el('input', { type: 'text', maxlength: String(CONTACT_NOTE_MAX), placeholder: 'Notatka (nieobowiązkowa), np. zamówią w piątek', 'aria-label': `Notatka o kontakcie: ${r.who}` });
@@ -148,6 +161,11 @@ export function showDashboardPage(root: HTMLElement, deps: DashboardPageDeps, no
             ...(last ? [el('p', { class: 'muted small contact-last' }, `Ostatni kontakt: ${formatDate(last.date)}${last.note.trim() ? ` – ${last.note.trim()}` : ''}`)] : []),
             actions,
           );
+        };
+
+        const ignoredItem = (x: { who: string; logs: readonly ContactLog[] }) => {
+          const slot = el('span', {}, button('Przywróć teraz', () => removeAll(x.logs, slot), 'link'));
+          return el('li', {}, el('strong', {}, x.who), ' ', slot);
         };
 
         const snoozedItem = (r: ContactRow) => {
@@ -176,12 +194,16 @@ export function showDashboardPage(root: HTMLElement, deps: DashboardPageDeps, no
               `: ukryj klienta na 2 tygodnie, nie zapisując kontaktu, np. gdy jest na urlopie albo sam ma się odezwać. Po ${SNOOZE_DAYS} dniach wraca na listę, jeśli powód nadal jest aktualny. `,
               infoTip(`„Odłóż” niczego nie zapisuje o rozmowie: tylko chowa wiersz do wybranego dnia. Odłożonych klientów widać niżej, w „Odłożone”, i można ich przywrócić wcześniej.`),
             ),
+            el('li', {}, el('strong', {}, 'Nie przypominaj'), ': klient nie pojawi się tu więcej, dopóki go nie przywrócisz, np. gdy zamknął lokal albo nie chce współpracy. Znajdziesz go niżej w „Bez przypomnień”, z przyciskiem „Przywróć teraz”.'),
           ),
           contacts.length === 0
             ? el('p', {}, 'Nikogo dziś: wszyscy klienci zamawiają na bieżąco.')
             : el('ul', { class: 'contact-list' }, ...contacts.map(contactItem)),
           ...(snoozed.length > 0
             ? [el('details', { class: 'small contact-snoozed' }, el('summary', {}, `Odłożone (${snoozed.length})`), el('ul', {}, ...snoozed.map(snoozedItem)))]
+            : []),
+          ...(ignored.length > 0
+            ? [el('details', { class: 'small contact-snoozed' }, el('summary', {}, `Bez przypomnień (${ignored.length})`), el('ul', {}, ...ignored.map(ignoredItem)))]
             : []),
         );
 
