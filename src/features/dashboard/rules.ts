@@ -48,6 +48,8 @@ export interface ContactRow {
   readonly reasons: readonly string[];
   /** The longest wait among the reasons, in days: the list shows the longest first. */
   readonly days: number;
+  /** That reason in a few words, for the row's one line: "48 dni bez zamówienia", "próbka 11 dni temu" (+ "+1"). */
+  readonly short: string;
   /** The last contact made with them ("Skontaktowano"), shown on the row; null when none. */
   readonly lastContact: ContactLog | null;
   /** Hidden from the list until this day ("Odłóż"); '' when not snoozed. */
@@ -79,12 +81,15 @@ export function contactsToMake(
   // A sale dated later than today (an order for next week) still counts as ordered: no reason then. A date Kraken
   // cannot read is left out (Sales lists it as a problem).
   const active = sales.filter((s) => !isSaleDeleted(s) && isValidDate(s.date));
-  const rows = new Map<string, { key: string; clientId: string; place: string; who: string; reasons: string[]; days: number }>();
-  const add = (who: { clientId: string; place: string; name: string }, reason: string, days: number) => {
+  const rows = new Map<string, { key: string; clientId: string; place: string; who: string; reasons: string[]; days: number; short: string }>();
+  const add = (who: { clientId: string; place: string; name: string }, reason: string, short: string, days: number) => {
     const key = contactKey(who.clientId, who.place);
-    const row = rows.get(key) ?? { key, clientId: who.clientId, place: who.place, who: who.name, reasons: [], days: 0 };
+    const row = rows.get(key) ?? { key, clientId: who.clientId, place: who.place, who: who.name, reasons: [], days: -1, short: '' };
     row.reasons.push(reason);
-    row.days = Math.max(row.days, days);
+    if (days > row.days) {
+      row.days = days;
+      row.short = short;
+    }
     rows.set(key, row);
   };
   /** The day of the last contact made with them, or ''. */
@@ -106,7 +111,7 @@ export function contactsToMake(
     const contacted = contactedOn(client.id);
     const days = daysBetween(last, today);
     if (orders.length === 1 && days >= FIRST_ORDER_FROM_DAYS && days <= FIRST_ORDER_UNTIL_DAYS) {
-      if (contacted < last) add(who, `Pierwsze zamówienie ${dni(days)} temu (${formatDate(last)}): zapytaj, jak smakuje kawa.`, days);
+      if (contacted < last) add(who, `Pierwsze zamówienie ${dni(days)} temu (${formatDate(last)}): zapytaj, jak smakuje kawa.`, `pierwsze zamówienie ${dni(days)} temu`, days);
       continue;
     }
     const gaps = orders.slice(1).map((d, i) => daysBetween(orders[i] ?? d, d));
@@ -115,7 +120,7 @@ export function contactsToMake(
     // A contact made after the last order starts the days again: the row comes back when it is quiet since then too.
     const since = contacted > last ? contacted : last;
     if (daysBetween(since, today) >= quietAfter) {
-      add(who, `Brak zamówienia od ${dni(days)} (ostatnie ${formatDate(last)})${usual === null ? '' : `, zwykle zamawia co ok. ${dni(usual)}`}.`, days);
+      add(who, `Brak zamówienia od ${dni(days)} (ostatnie ${formatDate(last)})${usual === null ? '' : `, zwykle zamawia co ok. ${dni(usual)}`}.`, `${dni(days)} bez zamówienia`, days);
     }
   }
 
@@ -128,21 +133,23 @@ export function contactsToMake(
       .map((l) => `${productName(l.productId) ?? '?'}${l.grams === null ? '' : ` ${formatBagSize(l.grams)}`}`)
       .join(', ');
     const reason = `Próbka ${dni(days)} temu (${formatDate(sample.date)}${what ? `, ${what}` : ''}), bez zamówienia od tego czasu.`;
+    const short = `próbka ${dni(days)} temu, bez zamówienia`;
     if (sample.clientId) {
       const client = clientById.get(sample.clientId);
       if (!client || client.deleted) continue;
       const orderedSince = active.some((s) => s.kind === 'sale' && s.clientId === client.id && s.date >= sample.date);
-      if (!orderedSince && contactedOn(client.id) < sample.date) add({ clientId: client.id, place: '', name: client.name }, reason, days);
+      if (!orderedSince && contactedOn(client.id) < sample.date) add({ clientId: client.id, place: '', name: client.name }, reason, short, days);
     } else if (sample.place.trim() !== '') {
       const place = sample.place.trim();
-      if (contactedOn(contactKey('', place)) < sample.date) add({ clientId: '', place, name: `${place} (nie jest klientem)` }, reason, days);
+      if (contactedOn(contactKey('', place)) < sample.date) add({ clientId: '', place, name: `${place} (nie jest klientem)` }, reason, short, days);
     }
   }
 
   return [...rows.values()]
     .map((r) => {
       const state = contacts.get(r.key);
-      return { ...r, lastContact: state?.lastContact ?? null, snoozedUntil: state?.snoozedUntil ?? '', ignored: (state?.ignored.length ?? 0) > 0 };
+      const more = r.reasons.length > 1 ? ` (+${r.reasons.length - 1})` : '';
+      return { ...r, short: `${r.short}${more}`, lastContact: state?.lastContact ?? null, snoozedUntil: state?.snoozedUntil ?? '', ignored: (state?.ignored.length ?? 0) > 0 };
     })
     .sort((a, b) => b.days - a.days || a.who.localeCompare(b.who, 'pl'));
 }

@@ -72,7 +72,7 @@ export function showDashboardPage(root: HTMLElement, deps: DashboardPageDeps, no
       async () => {
         const stored = await deps.contacts.add(contactFields(row, kind, today, note), await deps.whoAmI(), deps.now());
         const text =
-          kind === 'contacted' ? `Zapisano kontakt: ${row.who}.` : kind === 'snoozed' ? `Odłożono: ${row.who}, do ${formatDate(stored.until)}.` : `Bez przypomnień: ${row.who}. Przywrócisz w „Bez przypomnień” na dole listy.`;
+          kind === 'contacted' ? `Zapisano kontakt: ${row.who}.` : kind === 'snoozed' ? `Odłożono: ${row.who}, do ${formatDate(stored.until)}.` : `Nie przypominam: ${row.who}.`;
         return { text, contacts: [stored] };
       },
       slot,
@@ -126,98 +126,88 @@ export function showDashboardPage(root: HTMLElement, deps: DashboardPageDeps, no
         const unpaid = unpaidInvoices(s.sales, s.lines, clientName, vatTenths, today);
         const unreadable = s.problems.length + c.problems.length + k.problems.length > 0;
 
+        const noteLine = (log: ContactLog | null, label: string) =>
+          log ? `${label}: ${formatDate(log.date)}${log.note.trim() ? ` – ${log.note.trim()}` : ''}` : '';
+
+        // One line per client (owner, 2026-11-29: "more compact"): click it for the reasons, the last contact and the
+        // three buttons. Each button first opens a note (owner: "clicking each button should open the notes").
         const contactItem = (r: ContactRow) => {
           const actions = el('div', { class: 'contact-actions' });
-          const normal = () =>
-            actions.replaceChildren(
-              button('Skontaktowano', ask, 'secondary'),
-              button(`Odłóż na ${SNOOZE_DAYS} dni`, () => act(r, 'snoozed', today, '', actions), 'link'),
-              button('Nie przypominaj', ignore, 'link'),
-            );
-          // For good, so asked once more (it can be undone in "Bez przypomnień").
-          const ignore = () => {
-            const no = button('Nie', normal, 'secondary');
-            actions.replaceChildren(el('span', {}, `Nie przypominać o ${r.who}, dopóki nie przywrócisz? `), button('Tak, nie przypominaj', () => act(r, 'ignored', today, '', actions), 'primary'), no);
-            no.focus();
-          };
-          // "Skontaktowano" asks for an optional note first (e.g. "zamówią w piątek").
-          const ask = () => {
-            const input = el('input', { type: 'text', maxlength: String(CONTACT_NOTE_MAX), placeholder: 'Notatka (nieobowiązkowa), np. zamówią w piątek', 'aria-label': `Notatka o kontakcie: ${r.who}` });
-            const form = el('form', { class: 'contact-note' }, input, el('button', { type: 'submit', class: 'btn btn-primary' }, 'Zapisz'), button('Anuluj', normal, 'secondary'));
+          const ACTIONS: readonly { kind: ContactKind; label: string; save: string; hint: string }[] = [
+            { kind: 'contacted', label: 'Skontaktowano', save: 'Zapisz kontakt', hint: 'np. zamówią w piątek' },
+            { kind: 'snoozed', label: `Odłóż na ${SNOOZE_DAYS} dni`, save: `Odłóż na ${SNOOZE_DAYS} dni`, hint: 'np. urlop do 10.12' },
+            { kind: 'ignored', label: 'Nie przypominaj', save: 'Tak, nie przypominaj', hint: 'np. zamknęli lokal' },
+          ];
+          const normal = () => actions.replaceChildren(...ACTIONS.map((a, i) => button(a.label, () => withNote(a), i === 0 ? 'secondary' : 'link')));
+          const withNote = (a: (typeof ACTIONS)[number]) => {
+            const input = el('input', { type: 'text', maxlength: String(CONTACT_NOTE_MAX), placeholder: `Notatka (nieobowiązkowa), ${a.hint}`, 'aria-label': `Notatka: ${a.label}, ${r.who}` });
+            const form = el('form', { class: 'contact-note' }, input, el('button', { type: 'submit', class: 'btn btn-primary' }, a.save), button('Anuluj', normal, 'secondary'));
             form.addEventListener('submit', (event) => {
               event.preventDefault();
-              act(r, 'contacted', today, input.value, actions);
+              act(r, a.kind, today, input.value, actions);
             });
-            actions.replaceChildren(form);
+            actions.replaceChildren(...(a.kind === 'ignored' ? [el('p', { class: 'small' }, `${r.who} nie pojawi się tu więcej, dopóki nie przywrócisz.`)] : []), form);
             input.focus();
           };
           normal();
-          const last = r.lastContact;
+          const last = noteLine(r.lastContact, 'Ostatni kontakt');
           return el(
             'li',
             {},
-            el('strong', {}, r.who),
-            el('ul', {}, ...r.reasons.map((t) => el('li', {}, t))),
-            ...(last ? [el('p', { class: 'muted small contact-last' }, `Ostatni kontakt: ${formatDate(last.date)}${last.note.trim() ? ` – ${last.note.trim()}` : ''}`)] : []),
-            actions,
+            el(
+              'details',
+              { class: 'contact-row' },
+              el('summary', {}, el('strong', {}, r.who), el('span', { class: 'contact-short' }, r.short)),
+              el('div', { class: 'contact-body' }, el('ul', { class: 'small' }, ...r.reasons.map((t) => el('li', {}, t))), ...(last ? [el('p', { class: 'muted small' }, last)] : []), actions),
+            ),
           );
         };
 
+        const putBack = (logs: readonly ContactLog[]) => {
+          const slot = el('span', {}, button('Przywróć teraz', () => removeAll(logs, slot), 'link'));
+          return slot;
+        };
         const ignoredItem = (x: { who: string; logs: readonly ContactLog[] }) => {
-          const slot = el('span', {}, button('Przywróć teraz', () => removeAll(x.logs, slot), 'link'));
-          return el('li', {}, el('strong', {}, x.who), ' ', slot);
+          const note = x.logs[0]?.note.trim() ?? '';
+          return el('li', {}, el('strong', {}, x.who), note ? ` – ${note} ` : ' ', putBack(x.logs));
         };
-
         const snoozedItem = (r: ContactRow) => {
-          const slot = el('span', {}, button('Przywróć teraz', () => removeAll(states.get(r.key)?.snoozes ?? [], slot), 'link'));
-          return el('li', {}, el('strong', {}, r.who), ` – odłożony do ${formatDate(r.snoozedUntil)} `, slot);
+          const logs = states.get(r.key)?.snoozes ?? [];
+          const note = logs.find((l) => l.until === r.snoozedUntil)?.note.trim() ?? '';
+          return el('li', {}, el('strong', {}, r.who), ` – do ${formatDate(r.snoozedUntil)}${note ? `: ${note}` : ''} `, putBack(logs));
         };
 
+        // The explanation behind an ⓘ (owner, 2026-11-29: "the instruction is not the most important").
+        const contactHelp = infoTip(
+          `Na liście: klienci bez zamówienia od ${QUIET_DAYS} dni (albo dłużej niż zwykle), próbki bez zamówienia po ${SAMPLE_FROM_DAYS} dniach i pierwsze zamówienia sprzed ${FIRST_ORDER_FROM_DAYS} dni. Kliknij klienta, aby zobaczyć szczegóły. ` +
+            `Skontaktowano: zapisuje kontakt (z notatką); klient wraca dopiero, gdy powód znów będzie aktualny, licząc od dnia kontaktu. ` +
+            `Odłóż na ${SNOOZE_DAYS} dni: chowa klienta na 2 tygodnie bez zapisywania kontaktu (np. urlop); potem wraca, jeśli powód nadal jest aktualny. ` +
+            `Nie przypominaj: klient nie pojawi się tu więcej, dopóki go nie przywrócisz w „Bez przypomnień”.`,
+        );
+
+        const hidden = [
+          ...(snoozed.length > 0 ? [el('details', { class: 'contact-hidden' }, el('summary', {}, `Odłożone (${snoozed.length})`), el('ul', {}, ...snoozed.map(snoozedItem)))] : []),
+          ...(ignored.length > 0 ? [el('details', { class: 'contact-hidden' }, el('summary', {}, `Bez przypomnień (${ignored.length})`), el('ul', {}, ...ignored.map(ignoredItem)))] : []),
+        ];
         const contactBlock = el(
           'section',
           { class: 'form-section dashboard-block' },
-          el('h3', {}, `Do kontaktu${contacts.length > 0 ? ` (${contacts.length})` : ''}`),
-          el(
-            'p',
-            { class: 'muted small' },
-            `Klienci bez zamówienia od ${QUIET_DAYS} dni (albo dłużej niż zwykle), próbki bez zamówienia po ${SAMPLE_FROM_DAYS} dniach i pierwsze zamówienia sprzed ${FIRST_ORDER_FROM_DAYS} dni.`,
-          ),
-          // What the two buttons do (owner, 2026-11-29: "add some explanation what Odłóż does").
-          el(
-            'ul',
-            { class: 'muted small contact-help' },
-            el('li', {}, el('strong', {}, 'Skontaktowano'), ': zapisz, że kontakt był (z notatką, jeśli chcesz). Klient znika z listy i wraca dopiero wtedy, gdy powód znów będzie aktualny, licząc od dnia kontaktu (np. kolejne 30 dni bez zamówienia).'),
-            el(
-              'li',
-              {},
-              el('strong', {}, `Odłóż na ${SNOOZE_DAYS} dni`),
-              `: ukryj klienta na 2 tygodnie, nie zapisując kontaktu, np. gdy jest na urlopie albo sam ma się odezwać. Po ${SNOOZE_DAYS} dniach wraca na listę, jeśli powód nadal jest aktualny. `,
-              infoTip(`„Odłóż” niczego nie zapisuje o rozmowie: tylko chowa wiersz do wybranego dnia. Odłożonych klientów widać niżej, w „Odłożone”, i można ich przywrócić wcześniej.`),
-            ),
-            el('li', {}, el('strong', {}, 'Nie przypominaj'), ': klient nie pojawi się tu więcej, dopóki go nie przywrócisz, np. gdy zamknął lokal albo nie chce współpracy. Znajdziesz go niżej w „Bez przypomnień”, z przyciskiem „Przywróć teraz”.'),
-          ),
-          contacts.length === 0
-            ? el('p', {}, 'Nikogo dziś: wszyscy klienci zamawiają na bieżąco.')
-            : el('ul', { class: 'contact-list' }, ...contacts.map(contactItem)),
-          ...(snoozed.length > 0
-            ? [el('details', { class: 'small contact-snoozed' }, el('summary', {}, `Odłożone (${snoozed.length})`), el('ul', {}, ...snoozed.map(snoozedItem)))]
-            : []),
-          ...(ignored.length > 0
-            ? [el('details', { class: 'small contact-snoozed' }, el('summary', {}, `Bez przypomnień (${ignored.length})`), el('ul', {}, ...ignored.map(ignoredItem)))]
-            : []),
+          el('h3', {}, `Do kontaktu${contacts.length > 0 ? ` (${contacts.length})` : ''} `, contactHelp),
+          contacts.length === 0 ? el('p', {}, 'Nikogo dziś: wszyscy klienci zamawiają na bieżąco.') : el('ul', { class: 'contact-list' }, ...contacts.map(contactItem)),
+          ...(hidden.length > 0 ? [el('div', { class: 'small contact-hidden-row' }, ...hidden)] : []),
         );
 
+        // One line; the invoices open on a click.
         const payBlock = el(
           'section',
           { class: 'form-section dashboard-block' },
-          el('h3', {}, 'Do zapłaty'),
-          el('p', { class: 'muted small' }, `Faktury wystawione i jeszcze nieopłacone. Termin: ${PAYMENT_DAYS} dni od wystawienia.`),
+          el('h3', {}, 'Do zapłaty ', infoTip(`Faktury wystawione i jeszcze nieopłacone. Termin: ${PAYMENT_DAYS} dni od wystawienia (faktura wystawiona ręcznie w Fakturowni mogła mieć inny). Opłacenie Kraken sprawdza w Fakturowni przy każdym otwarciu.`)),
           unpaid.rows.length === 0
             ? el('p', {}, 'Wszystkie faktury są opłacone.')
             : el(
-                'div',
-                {},
-                el('p', {}, el('strong', {}, unpaid.summary)),
+                'details',
+                { class: 'pay-details' },
+                el('summary', {}, el('strong', {}, unpaid.summary)),
                 el(
                   'div',
                   { class: 'table-wrap' },

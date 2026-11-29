@@ -657,9 +657,14 @@ time; only what was done about a contact is stored (below). Both owners see it. 
   Fakturownia which of Kraken's invoices are now paid, as Sales does (one shared step, `sales/paidSync.ts`), so a
   paid invoice never shows here as overdue.
   An invoice made by hand in Fakturownia may have had another payment term.
-- **Skontaktowano / Odłóż** (owner, 2026-11-29; "Contacts" tab, data version 18), on each row of Do kontaktu, with
-  a short explanation above the list:
-  - **Skontaktowano**, with an optional note (at most 500 characters): records the contact. The row goes away and
+- **Compact** (owner, 2026-11-29: "at first sight who is not ordering… the instruction hidden somewhere"): Do
+  kontaktu is one line per client, name and the longest-waiting reason in a few words ("48 dni bez zamówienia",
+  "próbka 11 dni temu, bez zamówienia", "(+1)" for more); a click opens the full reasons, the last contact and the
+  buttons. The explanations are behind an ⓘ next to each heading. Do zapłaty is one summary line; a click opens the
+  invoices.
+- **Skontaktowano / Odłóż / Nie przypominaj** (owner, 2026-11-29; "Contacts" tab, data version 18), in each opened
+  row. Each button first opens an optional note (at most 500 characters), then saves:
+  - **Skontaktowano**: records the contact. The row goes away and
     comes back only when its reason is true again counting from that day: the quiet rule's days start from the
     contact (if later than the last order); a sample or a first order dated on or before the contact is settled. The
     row shows "Ostatni kontakt: date – note" when it is back.

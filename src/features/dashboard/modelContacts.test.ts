@@ -12,13 +12,13 @@ const rows = (sales: ReturnType<typeof sale>[], logs: ReturnType<typeof log>[]) 
   contactsToMake(sales, [], clients, () => 'KENIA', TODAY, contactStates(logs, TODAY)).map((r) => ({ who: r.who, reasons: r.reasons.length, snoozedUntil: r.snoozedUntil, note: r.lastContact?.note ?? '', ...(r.ignored ? { ignored: true } : {}) }));
 
 describe('contactFields', () => {
-  it('records "Nie przypominaj" with no end date and no note', () => {
-    expect(contactFields({ clientId: 'C1', place: '' }, 'ignored', TODAY, 'x')).toEqual({ client_id: 'C1', place: '', kind: 'ignored', date: TODAY, until: '', note: '' });
+  it('records "Nie przypominaj" with no end date, with its note', () => {
+    expect(contactFields({ clientId: 'C1', place: '' }, 'ignored', TODAY, ' Zamknęli lokal ')).toEqual({ client_id: 'C1', place: '', kind: 'ignored', date: TODAY, until: '', note: 'Zamknęli lokal' });
   });
 
   it('records a contact with its note, or a 14-day snooze, for a client or a place', () => {
     expect(contactFields({ clientId: 'C1', place: '' }, 'contacted', TODAY, '  Zamówią w piątek ')).toEqual({ client_id: 'C1', place: '', kind: 'contacted', date: TODAY, until: '', note: 'Zamówią w piątek' });
-    expect(contactFields({ clientId: '', place: ' Café X ' }, 'snoozed', TODAY, 'ignored')).toEqual({ client_id: '', place: 'Café X', kind: 'snoozed', date: TODAY, until: '2026-12-13', note: '' });
+    expect(contactFields({ clientId: '', place: ' Café X ' }, 'snoozed', TODAY, 'Urlop do 10.12')).toEqual({ client_id: '', place: 'Café X', kind: 'snoozed', date: TODAY, until: '2026-12-13', note: 'Urlop do 10.12' });
     expect(contactKey('', ' Café X ')).toBe('place:café x');
     expect(contactKey('C1', 'anything')).toBe('C1');
   });

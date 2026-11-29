@@ -72,7 +72,8 @@ export function contactFields(who: { clientId: string; place: string }, kind: Co
     kind,
     date: today,
     until: kind === 'snoozed' ? addDays(today, SNOOZE_DAYS) : '',
-    note: kind === 'contacted' ? note.trim().slice(0, CONTACT_NOTE_MAX) : '',
+    // Every action can have a note (owner, 2026-11-29: "clicking each button should open the notes").
+    note: note.trim().slice(0, CONTACT_NOTE_MAX),
   };
 }
 
