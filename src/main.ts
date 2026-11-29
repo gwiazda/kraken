@@ -525,6 +525,7 @@ function showDashboard(info: SpreadsheetInfo, fromClick = false, move: HistoryMo
       clients: sheetClientsRepository(client, info.id),
       products: sheetProductsRepository(client, info.id),
       costs: sheetCostsRepository(client, info.id),
+      fakturownia: fakturowniaClient(client),
     },
     note,
     fromClick,

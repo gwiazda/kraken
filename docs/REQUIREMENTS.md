@@ -644,15 +644,18 @@ from the sales each time, nothing stored. Both owners see it. First version, two
 - **Do kontaktu**: one row per client (or place, for a sample left at a café that is not a client yet), with its
   reasons, the longest wait first. Plain rules from dates (owner, 2026-11-28: few orders so far, so no guessing):
   - **no order for a while**: 30 days or more since the last sale; a client with 3 or more sales gets its own
-    rhythm instead: 1.5 × its usual gap between orders (the median), never less than 14 days. Sales less than a
-    week apart count as one order (one order was once invoiced in five invoices over a week);
+    rhythm instead: 1.5 × its usual gap between orders (the median), never less than 14 days. Sales within a week
+    of an order's first day count as that one order (one order was once invoiced in five invoices over a week);
   - **a sample with no order since**: from 7 to 60 days after the sample, while that client has no sale dated the
     same day or later (a place that is not a client: always, in that window);
   - **a first order**: 7 to 21 days after a client's only sale: ask how the coffee is going.
   A sale dated in the future counts as ordered. Deleted clients and entries are left out.
 - **Do zapłaty**: invoices issued and not paid ("Faktura wystawiona"): number (linked to Fakturownia when Kraken
   issued it), client, gross (each line's gross to the grosz, as on the invoice), due date = invoice date + 14 days,
-  and how many days past due; the longest past due first; on top how many, the gross total and how many past due.
+  and how many days past due; the longest past due first; on top how many, the gross total and how many past due
+  (an invoice without saved prices is left out of the total, and the summary says so). When the Pulpit opens it asks
+  Fakturownia which of Kraken's invoices are now paid, as Sales does (one shared step, `sales/paidSync.ts`), so a
+  paid invoice never shows here as overdue.
   An invoice made by hand in Fakturownia may have had another payment term.
 - Later, if wanted: mark a contact as done or snooze it (needs a tab to store it), sales this month vs last, sales
   waiting for an invoice, top clients and coffees.

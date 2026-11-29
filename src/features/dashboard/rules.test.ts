@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { addDays } from '../../core/dates';
 import { formatPln } from '../../core/numbers';
 import { lineFromFields, saleFromFields } from '../sales';
 import { contactsToMake, unpaidInvoices } from './rules';
@@ -42,10 +43,24 @@ describe('contactsToMake: quiet clients', () => {
     expect(contacts([sale({ date: '2026-11-15' }), sale({ date: '2026-11-18' })])[0]?.reasons).toEqual(['Pierwsze zamówienie 11 dni temu (18.11.2026): zapytaj, jak smakuje kawa.']);
   });
 
+  it('measures an order from its first day, so a client ordering every few days is not one endless order', () => {
+    // every 6 days for 2 months: orders start 09-01, 09-13, 09-25, ... (each takes in the sale 6 days later)
+    const dates = Array.from({ length: 13 }, (_, i) => addDays('2026-09-01', 6 * i)); // the last on 2026-11-12
+    const rows = contacts(dates.map((date) => sale({ date })));
+    expect(rows.flatMap((r) => r.reasons).some((t) => t.startsWith('Pierwsze'))).toBe(false);
+  });
+
+  it('leaves out a sale whose date cannot be read', () => {
+    expect(contacts([sale({ date: '2026-11-25' }), sale({ date: '30.08.2026' })])).toEqual([]); // the readable one is 4 days old
+  });
+
   it('never calls a frequent client quiet before 14 days', () => {
-    const weekly = ['2026-10-25', '2026-11-01', '2026-11-08', '2026-11-16'].map((date) => sale({ date })); // usually 7 → 11, but 14
-    expect(contacts(weekly)).toEqual([]); // 13 days
-    expect(contacts([...weekly.slice(0, 3), sale({ date: '2026-11-15' })])[0]?.days).toBe(14);
+    // orders every ~8 days: usually 8 → 1.5 × 8 = 12, but never before 14
+    const often = (last: string) => ['2026-10-20', '2026-10-28', '2026-11-05', last].map((date) => sale({ date }));
+    expect(contacts(often('2026-11-16'))).toEqual([]); // 13 days: would be quiet at 12, not yet at 14
+    expect(contacts(often('2026-11-15'))).toEqual([
+      { who: 'Café Nowa', reasons: ['Brak zamówienia od 14 dni (ostatnie 15.11.2026), zwykle zamawia co ok. 8 dni.'], days: 14 },
+    ]);
   });
 
   it('leaves out deleted sales and clients, samples and own use, and sales dated in the future', () => {
@@ -125,7 +140,14 @@ describe('unpaidInvoices', () => {
       ['5/11/2026', 'Café Nowa', '', '01.12.2026', 0],
       ['8/11/2026', 'Bistro', formatPln(11476), '11.12.2026', 0], // 3 × 31,10 = 93,30 net → 114,76 gross
     ]);
-    expect(summary).toBe(`3 faktury · ${formatPln(24600 + 11476)} brutto · 1 po terminie`);
+    expect(summary).toBe(`3 faktury · ${formatPln(24600 + 11476)} brutto (1 faktura bez zapisanych cen poza kwotą) · 1 po terminie`);
+  });
+
+  it('says when invoices without prices are left out of the total, and has no due date for an unreadable invoice date', () => {
+    const noPrice = sale({ invoice_status: 'issued', invoice_number: '1/11/2026', invoice_date: '05.11.2026' });
+    const { rows, summary } = unpaidInvoices([noPrice], [], () => 'Café Nowa', 230, TODAY);
+    expect(rows.map((r) => [r.due, r.overdueDays, r.gross])).toEqual([['', 0, '']]);
+    expect(summary).toBe(`1 faktura · ${formatPln(0)} brutto (1 faktura bez zapisanych cen poza kwotą)`);
   });
 
   it('is empty when everything is paid', () => {

@@ -2635,3 +2635,28 @@ select.list-filter {
     background: #16180a;
   }
 }
+
+/* The Pulpit (owner, 2026-11-29): who to contact, one client per row with its reasons under it. */
+.contact-list {
+  list-style: none;
+  padding: 0;
+  margin: 0.5rem 0 0;
+}
+
+.contact-list > li {
+  padding: 0.6rem 0;
+  border-bottom: 1px solid #2a2a2a;
+}
+
+.contact-list > li:last-child {
+  border-bottom: 0;
+}
+
+.contact-list ul {
+  margin: 0.25rem 0 0;
+  padding-left: 1.2rem;
+}
+
+.dashboard-block + .dashboard-block {
+  margin-top: 1.5rem;
+}

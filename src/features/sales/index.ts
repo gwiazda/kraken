@@ -6,3 +6,4 @@ export { sheetSaleNotesRepository, type SaleNotesRepository } from './repoNotes'
 export { clientSalesSection, type ClientSalesDeps } from './clientSection';
 export { isDeleted as isSaleDeleted, lineFromFields, linesOf, saleFromFields, type Sale, type SaleLine } from './model';
 export { savedTotals } from './present';
+export { paidNote, readBackPaid } from './paidSync';

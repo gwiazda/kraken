@@ -9,20 +9,26 @@ import { googleErrorNodes, type ErrorDeps } from '../../ui/googleErrors';
 import { isClientDeleted, type ClientsRepository } from '../clients';
 import { DEFAULT_SETTINGS, readSettings, type CostsRepository } from '../costs';
 import type { ProductsRepository } from '../products';
-import type { SalesRepository } from '../sales';
-import { FIRST_ORDER_FROM_DAYS, PAYMENT_DAYS, QUIET_DAYS, SAMPLE_FROM_DAYS, contactsToMake, unpaidInvoices } from './rules';
+import { paidNote, readBackPaid, type SalesRepository } from '../sales';
+import type { Fakturownia } from '../../core/fakturownia';
+import { FIRST_ORDER_FROM_DAYS, PAYMENT_DAYS, QUIET_DAYS, SAMPLE_FROM_DAYS, contactsToMake, dni, unpaidInvoices } from './rules';
 
 export interface DashboardPageDeps extends ErrorDeps {
   sales: SalesRepository;
   clients: ClientsRepository;
   products: ProductsRepository;
   costs: CostsRepository;
+  /** To read back which invoices are paid (as Sales does), so "Do zapłaty" never lists a paid one. */
+  fakturownia: Pick<Fakturownia, 'readInvoices'>;
+  busy: (on: boolean) => void;
   withGoogle: <T>(action: () => Promise<T>) => Promise<T>;
   now: () => Date;
 }
 
 export function showDashboardPage(root: HTMLElement, deps: DashboardPageDeps, note?: string, fromClick = false): void {
   const render = (...children: (Node | string)[]) => root.replaceChildren(...children);
+  /** Fakturownia is asked once per visit, in the background; the Pulpit is read again if a sale became paid. */
+  let paidAsked = false;
 
   function load(fromClick = false): void {
     render(el('h2', {}, 'Pulpit'), el('p', {}, busy('Wczytuję…')));
@@ -101,7 +107,7 @@ export function showDashboardPage(root: HTMLElement, deps: DashboardPageDeps, no
                               'td',
                               { class: 'nowrap' },
                               r.due || '—',
-                              ...(r.overdueDays > 0 ? [' ', el('span', { class: 'badge badge-warn' }, `${r.overdueDays} ${r.overdueDays === 1 ? 'dzień' : 'dni'} po terminie`)] : []),
+                              ...(r.overdueDays > 0 ? [' ', el('span', { class: 'badge badge-warn' }, `${dni(r.overdueDays)} po terminie`)] : []),
                             ),
                           ),
                         ),
@@ -121,6 +127,14 @@ export function showDashboardPage(root: HTMLElement, deps: DashboardPageDeps, no
           payBlock,
         );
         note = undefined; // shown once
+        if (!paidAsked) {
+          paidAsked = true;
+          void readBackPaid(s.sales, today, { ...deps, repo: deps.sales }).then((written) => {
+            if (written === 0 || !root.isConnected) return;
+            note = paidNote(written);
+            load();
+          });
+        }
       })
       .catch((error: unknown) => {
         if (!root.isConnected || deps.isIgnorable(error)) return;
