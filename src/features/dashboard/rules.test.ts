@@ -16,8 +16,9 @@ const clients = [
   { id: 'C3', name: 'Stara', deleted: true },
 ];
 const products: Record<string, string> = { P1: 'KENIA' };
+/** The rows as who, reasons and days (what most tests check). */
 const contacts = (sales: ReturnType<typeof sale>[], lines: ReturnType<typeof line>[] = []) =>
-  contactsToMake(sales, lines, clients, (id) => products[id], TODAY);
+  contactsToMake(sales, lines, clients, (id) => products[id], TODAY).map(({ who, reasons, days }) => ({ who, reasons, days }));
 
 describe('contactsToMake: quiet clients', () => {
   it('flags a client with 1 or 2 orders after 30 days without one', () => {
@@ -110,6 +111,14 @@ describe('contactsToMake: samples', () => {
         days: 19,
       },
     ]);
+  });
+
+  it('gives each row a short line: the longest-waiting reason, and how many more', () => {
+    const short = (sales: ReturnType<typeof sale>[]) => contactsToMake(sales, [], clients, (id) => products[id], TODAY).map((r) => r.short);
+    expect(short([sale({ date: '2026-10-01' })])).toEqual(['59 dni bez zamówienia']);
+    expect(short([sale({ date: '2026-11-20' })])).toEqual(['pierwsze zamówienie 9 dni temu']);
+    expect(short([sale({ date: '2026-10-01' }), sale({ kind: 'sample', client_id: 'C1', invoice_status: '', date: '2026-11-15' })])).toEqual(['59 dni bez zamówienia (+1)']);
+    expect(short([sale({ kind: 'sample', client_id: 'C2', invoice_status: '', date: '2026-11-22' })])).toEqual(['próbka 7 dni temu, bez zamówienia']);
   });
 
   it('puts a client\'s reasons in one row, and the longest wait first', () => {

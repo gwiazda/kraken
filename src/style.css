@@ -2140,7 +2140,8 @@ body.is-dragging tr.row-link.drag-gap > td {
 }
 
 .note-add textarea,
-.note-add input {
+.note-add input,
+.contact-note input {
   font: inherit;
   padding: 0.4rem 0.5rem;
   background: #111;
@@ -2636,27 +2637,113 @@ select.list-filter {
   }
 }
 
-/* The Pulpit (owner, 2026-11-29): who to contact, one client per row with its reasons under it. */
+/* The Pulpit (owner, 2026-11-29): compact, one line per client; a click opens the details and the buttons. */
+.dashboard-block + .dashboard-block {
+  margin-top: 1.25rem;
+}
+
+.dashboard-block h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
 .contact-list {
   list-style: none;
   padding: 0;
-  margin: 0.5rem 0 0;
+  margin: 0.25rem 0 0;
 }
 
 .contact-list > li {
-  padding: 0.6rem 0;
   border-bottom: 1px solid #2a2a2a;
 }
 
-.contact-list > li:last-child {
-  border-bottom: 0;
+.contact-row > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+  margin: 0;
+  padding: 0.55rem 0;
+  color: var(--white);
+  cursor: pointer;
+  list-style: none;
 }
 
-.contact-list ul {
-  margin: 0.25rem 0 0;
+.contact-row > summary::-webkit-details-marker {
+  display: none;
+}
+
+/* A small arrow: the row opens. */
+.contact-row > summary::before {
+  content: '▸';
+  color: var(--lime);
+  width: 0.8rem;
+}
+
+.contact-row[open] > summary::before {
+  content: '▾';
+}
+
+.contact-row > summary strong {
+  min-width: 11rem;
+}
+
+.contact-short {
+  color: var(--grey);
+}
+
+.contact-body {
+  padding: 0 0 0.75rem 1.1rem;
+}
+
+.contact-body ul {
+  margin: 0 0 0.35rem;
+  padding-left: 1.1rem;
+}
+
+.contact-body p {
+  margin: 0.25rem 0;
+}
+
+.contact-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.contact-note {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.contact-note input {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.contact-hidden-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+  margin-top: 0.6rem;
+  color: var(--grey);
+}
+
+.contact-hidden summary,
+.pay-details > summary {
+  cursor: pointer;
+}
+
+.pay-details > summary {
+  color: var(--white);
+}
+
+.contact-hidden ul {
+  margin: 0.4rem 0 0;
   padding-left: 1.2rem;
-}
-
-.dashboard-block + .dashboard-block {
-  margin-top: 1.5rem;
 }

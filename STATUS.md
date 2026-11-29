@@ -5,7 +5,7 @@ _Last updated: 2026-11-28_
 Snapshot of where work stopped. Rewritten at the end of each session; see `CLAUDE.md` for lasting decisions.
 
 ## Done (all merged and live at https://gwiazda.github.io/kraken/)
-- Sign-in, choose/create the Kraken sheet, versioned migrations with backup (sheet needs **data version 17**:
+- Sign-in, choose/create the Kraken sheet, versioned migrations with backup (sheet needs **data version 17**, 18 after the Contacts PR:
   "Special prices" (#36), "Sale notes" tabs, the products' status, the discounts' from_kg, the sales' price and Fakturownia columns; the owner clicks "Aktualizuj teraz" once if Kraken asks).
 - Lots, Roasts and Sync with RoasTime (lots and roasts in one step, stock left per lot).
 - Products (the one place for prices, beans, cost of one bag), Product planner, Packaging & discounts.
@@ -20,13 +20,15 @@ Snapshot of where work stopped. Rewritten at the end of each session; see `CLAUD
   W sprzedaży / Próbne / Wycofane (data version 14; only products on sale on the Offer) and Sales opening on
   "Faktura do wystawienia" (#50), no discount per client and the invoice price rules written down (#52), each
   discount's starting weight "od … kg" (#53), prices in Sales (#54), the Fakturownia middleman (#55).
+- **Pulpit** (#63): the first tab and start screen, with "Do kontaktu" and "Do zapłaty".
 - A client's page lists its sales and totals (#62). The owner's invoices from Fakturownia (09–11/2026, Krak only)
   imported once into the sheet (2026-11-29), with a backup copy first.
 - **Fakturownia** (#56–#61, `docs/FAKTUROWNIA.md`): "Wystaw fakturę w Fakturowni…" (owner only, check screen),
   paid status read back, KSeF status and "nie ma jej w Fakturowni" on a sale's page. First real invoice matched.
 
 ## In progress
-- **Pulpit** (branch `claude/contacts`): the first tab and start screen, with "Do kontaktu" and "Do zapłaty".
+- **Skontaktowano / Odłóż na 14 dni / Nie przypominaj** on the Pulpit (branch `claude/contact-done-snooze`, data version 18: the
+  Contacts tab; the owner clicks "Aktualizuj teraz" once after the merge).
 - Waiting on the owner: the next real invoice, to check Krak's bank account (secret `FAKTUROWNIA_BANK_ACCOUNT`) and
   the gross rounding with prices in grosze; then remove localhost from the middleman.
 
@@ -36,7 +38,7 @@ Snapshot of where work stopped. Rewritten at the end of each session; see `CLAUD
 3. Offer PDF straight to Google Drive (needs a PDF library).
 4. Hand overrides of a discounted price (requirements section 5): probably not needed any more (special prices
    cover it); owner to decide whether to drop it.
-5. Pulpit, later: mark a contact as done / snooze, this month vs last, top clients and coffees (REQUIREMENTS section 8).
+5. Pulpit, later: this month vs last, top clients and coffees (REQUIREMENTS section 8).
 6. A product made from the same coffee over several deliveries (FIFO, e.g. the new GWATEMALA): REQUIREMENTS section 6,
    "A product's beans", later (owner, 2026-11-27).
 

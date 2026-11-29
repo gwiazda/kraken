@@ -628,9 +628,9 @@ Drive until the owner deletes them. A brand-new sheet is created in one all-or-n
 migrations describe (a test checks it equals an updated old sheet).
 
 **[R] Tabs:** one tab per kind of record, with row 1 as column headers, each added by a migration when its feature
-is built. Today (data version 17): `_meta`, Lots, Roasts, Cost settings, Bag costs, Lot costs, Price list (no longer
+is built. Today (data version 18): `_meta`, Lots, Roasts, Cost settings, Bag costs, Lot costs, Price list (no longer
 read), Products, Discounts, Product beans, Clients, Sales, Sale lines, Special prices (section 5, version 12), Sale
-notes (follow-up notes on samples, section 4, version 13); version 14 adds the products' `status` column, version 15 the discounts' `from_kg`, version 16 a sale's `discount_percent` and its lines' `price_kind`, version 17 a sale's `fakturownia_id` and `fakturownia_url`.
+notes (follow-up notes on samples, section 4, version 13); version 14 adds the products' `status` column, version 15 the discounts' `from_kg`, version 16 a sale's `discount_percent` and its lines' `price_kind`, version 17 a sale's `fakturownia_id` and `fakturownia_url`, version 18 the Contacts tab (section 8).
 - **[P]** You can still open and read the sheet directly. Editing it by hand is possible, but the app is the preferred way.
 
 ---
@@ -638,8 +638,8 @@ notes (follow-up notes on samples, section 4, version 13); version 14 adds the p
 ## 8. Pulpit (dashboard)
 
 Owner, 2026-11-29: "a one stop shop to see the most important information"; the clients worth contacting (asked
-2026-11-28). **[R]** A **Pulpit** tab, first in the menu; Kraken opens on it (before: Sales). Read only: worked out
-from the sales each time, nothing stored. Both owners see it. First version, two blocks (owner's choice):
+2026-11-28). **[R]** A **Pulpit** tab, first in the menu; Kraken opens on it (before: Sales). Worked out from the sales each
+time; only what was done about a contact is stored (below). Both owners see it. First version, two blocks (owner's choice):
 
 - **Do kontaktu**: one row per client (or place, for a sample left at a café that is not a client yet), with its
   reasons, the longest wait first. Plain rules from dates (owner, 2026-11-28: few orders so far, so no guessing):
@@ -657,5 +657,22 @@ from the sales each time, nothing stored. Both owners see it. First version, two
   Fakturownia which of Kraken's invoices are now paid, as Sales does (one shared step, `sales/paidSync.ts`), so a
   paid invoice never shows here as overdue.
   An invoice made by hand in Fakturownia may have had another payment term.
-- Later, if wanted: mark a contact as done or snooze it (needs a tab to store it), sales this month vs last, sales
-  waiting for an invoice, top clients and coffees.
+- **Compact** (owner, 2026-11-29: "at first sight who is not ordering… the instruction hidden somewhere"): Do
+  kontaktu is one line per client, name and the longest-waiting reason in a few words ("48 dni bez zamówienia",
+  "próbka 11 dni temu, bez zamówienia", "(+1)" for more); a click opens the full reasons, the last contact and the
+  buttons. The explanations are behind an ⓘ next to each heading. Do zapłaty is one summary line; a click opens the
+  invoices.
+- **Skontaktowano / Odłóż / Nie przypominaj** (owner, 2026-11-29; "Contacts" tab, data version 18), in each opened
+  row. Each button first opens an optional note (at most 500 characters), then saves:
+  - **Skontaktowano**: records the contact. The row goes away and
+    comes back only when its reason is true again counting from that day: the quiet rule's days start from the
+    contact (if later than the last order); a sample or a first order dated on or before the contact is settled. The
+    row shows "Ostatni kontakt: date – note" when it is back.
+  - **Odłóż na 14 dni**: hides the row for 14 days without recording a contact (e.g. on holiday, or they will call).
+    After that it is back if the reason still holds. Snoozed rows are listed under "Odłożone" with "Przywróć teraz".
+  - **Nie przypominaj** (owner, 2026-11-29: "ignore forever, with Przywróć teraz"), after a "Tak, nie przypominaj"
+    confirmation: the client (or place) never shows on the list again, e.g. the café closed or does not want to work
+    with Krak. All such are listed under "Bez przypomnień" (also when they have no reason today) with "Przywróć teraz".
+  - After any of them, "Cofnij" on top undoes it (soft delete). For a place that is not a client, the action is stored
+    with the place's name (matched without capitals and spaces around).
+- Later, if wanted: sales this month vs last, sales waiting for an invoice, top clients and coffees.

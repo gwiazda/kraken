@@ -21,7 +21,7 @@ import { allocate, sheetRoastsRepository, showRoastsPage } from './features/roas
 import { lotLosses, sheetCostsRepository, showPackagingPage, validateLoss } from './features/costs';
 import { sheetClientsRepository, sheetSpecialPricesRepository, showClientsPage } from './features/clients';
 import { showOfferPage } from './features/offers';
-import { showDashboardPage } from './features/dashboard';
+import { sheetContactsRepository, showDashboardPage } from './features/dashboard';
 import { clientSalesSection, sheetSaleNotesRepository, sheetSalesRepository, showSalesPage } from './features/sales';
 import { sheetProductsRepository, showPlannerPage, showProductsPage, type PlannerStart } from './features/products';
 import { showRoastimeSync } from './features/roastime';
@@ -525,6 +525,7 @@ function showDashboard(info: SpreadsheetInfo, fromClick = false, move: HistoryMo
       clients: sheetClientsRepository(client, info.id),
       products: sheetProductsRepository(client, info.id),
       costs: sheetCostsRepository(client, info.id),
+      contacts: sheetContactsRepository(client, info.id),
       fakturownia: fakturowniaClient(client),
     },
     note,
