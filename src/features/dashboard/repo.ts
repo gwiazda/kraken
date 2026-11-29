@@ -10,8 +10,8 @@ export interface ContactsRepository {
   load(): Promise<{ contacts: ContactLog[]; problems: string[] }>;
   /** Adds one; gives it back as stored (for "Cofnij"). */
   add(fields: Readonly<Record<string, string>>, by: string, now: Date): Promise<ContactLog>;
-  /** Undo ("Cofnij", "Przywróć teraz"): soft delete. */
-  remove(contact: ContactLog, now: Date): Promise<void>;
+  /** Undo ("Cofnij", "Przywróć teraz"): soft delete, all in one write (all checked first: any conflict writes nothing). */
+  removeMany(contacts: readonly ContactLog[], now: Date): Promise<void>;
 }
 
 export function contactsRepository(table: RecordTable): ContactsRepository {
@@ -21,7 +21,9 @@ export function contactsRepository(table: RecordTable): ContactsRepository {
       return { contacts: records.map((r) => contactFromFields(r.fields, r.row)), problems };
     },
     add: async (fields, by, now) => contactFromFields(await table.add(fields, by, now), 0),
-    remove: async (contact, now) => void (await table.remove(contact.id, contact.source, now)),
+    removeMany: async (contacts, now) => {
+      if (contacts.length > 0) await table.updateMany(contacts.map((c) => ({ id: c.id, changes: {}, loaded: c.source, deleted: true })), now);
+    },
   };
 }
 

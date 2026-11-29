@@ -1,11 +1,10 @@
 // The Pulpit (owner, 2026-11-29): the first tab, Kraken opens on it. Two blocks: "Do kontaktu" (who to call or write
 // to, and why) and "Do zapłaty" (invoices issued and not paid). It reads Sales, Clients, Products, VAT and Contacts and
-// works the rest out (rules.ts). The only thing it writes: "Skontaktowano" and "Odłóż" on a row (Contacts tab,
-// modelContacts.ts), each with "Cofnij", plus "Opłacona" read back from Fakturownia (as Sales does).
+// works the rest out (rules.ts). What it writes: "Skontaktowano", "Odłóż" and "Nie przypominaj" on a row (Contacts
+// tab, modelContacts.ts), each undone by a soft delete, plus "Opłacona" read back from Fakturownia (as Sales does).
 
-import { localDate } from '../../core/dates';
+import { formatDate, localDate } from '../../core/dates';
 import { formatPercent } from '../../domain/percent';
-import { formatDate } from '../../core/dates';
 import { busy, button, cardTable, el, infoTip, message } from '../../ui/dom';
 import { googleErrorNodes, type ErrorDeps } from '../../ui/googleErrors';
 import { isClientDeleted, type ClientsRepository } from '../clients';
@@ -39,6 +38,8 @@ export function showDashboardPage(root: HTMLElement, deps: DashboardPageDeps, no
   /** The last "Skontaktowano" or "Odłóż", shown on top with "Cofnij" until the next action or visit. */
   let undo: { text: string; contacts: ContactLog[] } | null = null;
   const OTHER = { label: 'Odśwież pulpit', action: () => load(true), mayHaveSaved: true };
+  /** A save is running: the Pulpit is not redrawn under it (the save redraws it when done). */
+  let saving = false;
 
   function lockPage(): void {
     for (const node of root.querySelectorAll<HTMLButtonElement | HTMLInputElement>('button, input')) node.disabled = true;
@@ -51,10 +52,14 @@ export function showDashboardPage(root: HTMLElement, deps: DashboardPageDeps, no
   function save(action: () => Promise<{ text: string; contacts: ContactLog[] } | null>, slot: HTMLElement, retry: () => void): void {
     lockPage();
     slot.replaceChildren(busy('Zapisuję…'));
+    saving = true;
     deps.busy(true);
     deps
       .withGoogle(action)
-      .finally(() => deps.busy(false))
+      .finally(() => {
+        saving = false;
+        deps.busy(false);
+      })
       .then((done) => {
         undo = done;
         if (root.isConnected) load();
@@ -66,17 +71,17 @@ export function showDashboardPage(root: HTMLElement, deps: DashboardPageDeps, no
       });
   }
 
-  /** "Skontaktowano" or "Odłóż" for a row. */
-  function act(row: ContactRow, kind: ContactKind, today: string, note: string, slot: HTMLElement): void {
+  /** "Skontaktowano", "Odłóż" or "Nie przypominaj" for a row, dated the day of the click. */
+  function act(row: ContactRow, kind: ContactKind, note: string, slot: HTMLElement): void {
     save(
       async () => {
-        const stored = await deps.contacts.add(contactFields(row, kind, today, note), await deps.whoAmI(), deps.now());
+        const stored = await deps.contacts.add(contactFields(row, kind, localDate(deps.now()), note), await deps.whoAmI(), deps.now());
         const text =
           kind === 'contacted' ? `Zapisano kontakt: ${row.who}.` : kind === 'snoozed' ? `Odłożono: ${row.who}, do ${formatDate(stored.until)}.` : `Nie przypominam: ${row.who}.`;
         return { text, contacts: [stored] };
       },
       slot,
-      () => act(row, kind, today, note, slot),
+      () => act(row, kind, note, slot),
     );
   }
 
@@ -84,7 +89,7 @@ export function showDashboardPage(root: HTMLElement, deps: DashboardPageDeps, no
   function removeAll(list: readonly ContactLog[], slot: HTMLElement): void {
     save(
       async () => {
-        for (const c of list) await deps.contacts.remove(c, deps.now());
+        await deps.contacts.removeMany(list, deps.now());
         return null;
       },
       slot,
@@ -106,7 +111,13 @@ export function showDashboardPage(root: HTMLElement, deps: DashboardPageDeps, no
           return { vatTenths: DEFAULT_SETTINGS.vatTenths, problems: [`Nie udało się wczytać stawki VAT (${deps.describeError(error)}), więc brutto liczone jest z ${formatPercent(DEFAULT_SETTINGS.vatTenths)}.`] };
         },
       );
-    const all = () => Promise.all([deps.sales.load(), deps.clients.load(), deps.products.load(), vat(), deps.contacts.load()]);
+    // If the Contacts tab cannot be read, the Pulpit still shows (without what was done about contacts), with a note.
+    const contactLog = () =>
+      deps.contacts.load().catch((error: unknown) => {
+        if (deps.isSignedOut(error) || deps.isIgnorable(error)) throw error;
+        return { contacts: [], problems: [`Nie udało się wczytać zakładki „Contacts” (${deps.describeError(error)}), więc nie widać, z kim już był kontakt ani kogo odłożono.`] };
+      });
+    const all = () => Promise.all([deps.sales.load(), deps.clients.load(), deps.products.load(), vat(), contactLog()]);
     (fromClick ? deps.withGoogle(all) : all())
       .then(([s, c, p, { vatTenths, problems }, k]) => {
         if (!root.isConnected) return;
@@ -120,11 +131,14 @@ export function showDashboardPage(root: HTMLElement, deps: DashboardPageDeps, no
         const snoozed = all.filter((r) => r.snoozedUntil !== '' && !r.ignored);
         // "Nie przypominaj": every such client or place, with or without a reason today (so it can always be brought back).
         const ignored = [...states.values()]
-          .flatMap((st) => (st.ignored[0] ? [{ log: st.ignored[0], all: st.ignored }] : []))
+          .flatMap((st) => {
+            const newest = [...st.ignored].sort((x, y) => y.date.localeCompare(x.date) || y.row - x.row)[0];
+            return newest ? [{ log: newest, all: st.ignored }] : [];
+          })
           .map(({ log, all: logs }) => ({ who: log.clientId ? (clientName(log.clientId) ?? '? (nie ma takiego klienta)') : `${log.place} (nie jest klientem)`, logs }))
           .sort((a, b) => a.who.localeCompare(b.who, 'pl'));
         const unpaid = unpaidInvoices(s.sales, s.lines, clientName, vatTenths, today);
-        const unreadable = s.problems.length + c.problems.length + k.problems.length > 0;
+        const unreadable = s.problems.length + c.problems.length > 0;
 
         const noteLine = (log: ContactLog | null, label: string) =>
           log ? `${label}: ${formatDate(log.date)}${log.note.trim() ? ` – ${log.note.trim()}` : ''}` : '';
@@ -144,7 +158,7 @@ export function showDashboardPage(root: HTMLElement, deps: DashboardPageDeps, no
             const form = el('form', { class: 'contact-note' }, input, el('button', { type: 'submit', class: 'btn btn-primary' }, a.save), button('Anuluj', normal, 'secondary'));
             form.addEventListener('submit', (event) => {
               event.preventDefault();
-              act(r, a.kind, today, input.value, actions);
+              act(r, a.kind, input.value, actions);
             });
             actions.replaceChildren(...(a.kind === 'ignored' ? [el('p', { class: 'small' }, `${r.who} nie pojawi się tu więcej, dopóki nie przywrócisz.`)] : []), form);
             input.focus();
@@ -250,6 +264,7 @@ export function showDashboardPage(root: HTMLElement, deps: DashboardPageDeps, no
           ...(undone ? [el('p', { class: 'message muted', role: 'status' }, `${undone.text} `, undoSlot)] : []),
           ...problems.map((t) => message(t, 'error')),
           ...(unreadable ? [message('Kraken nie umie odczytać niektórych wierszy sprzedaży lub klientów, więc pulpit może być niepełny: szczegóły w zakładkach Sprzedaż i Klienci.', 'error')] : []),
+          ...k.problems.map((t) => message(t, 'error')),
           contactBlock,
           payBlock,
         );
@@ -260,7 +275,7 @@ export function showDashboardPage(root: HTMLElement, deps: DashboardPageDeps, no
           void readBackPaid(s.sales, today, { ...deps, repo: deps.sales }).then((written) => {
             if (written === 0 || !root.isConnected) return;
             note = paidNote(written);
-            load();
+            if (!saving) load(); // otherwise the save's own redraw shows it
           });
         }
       })
