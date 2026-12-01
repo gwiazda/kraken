@@ -27,6 +27,8 @@ Snapshot of where work stopped. Rewritten at the end of each session; see `CLAUD
   paid status read back, KSeF status and "nie ma jej w Fakturowni" on a sale's page. First real invoice matched.
 
 ## In progress
+- **Margin and shipping** (branch `claude/margin-shipping`, data version 19): earned złoty and margin per invoice
+  (sale's page, Sales list, client's page, Pulpit); shipping typed on a sale, invoiced as "Przesyłka".
 - **Skontaktowano / Odłóż na 14 dni / Nie przypominaj** on the Pulpit (branch `claude/contact-done-snooze`, data version 18: the
   Contacts tab; the owner clicks "Aktualizuj teraz" once after the merge).
 - Waiting on the owner: the next real invoice, to check Krak's bank account (secret `FAKTUROWNIA_BANK_ACCOUNT`) and

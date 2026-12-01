@@ -2314,6 +2314,7 @@ select.list-filter {
       'who who'
       'items items'
       'bags net'
+      'earned earned'
       'status actions'
       'issued issued';
     gap: 0.25rem 0.75rem;
@@ -2372,6 +2373,17 @@ select.list-filter {
     grid-area: net;
     justify-self: end;
     font-weight: 600;
+  }
+
+  /* What the sale earned and its margin (owner, 2026-12-01). */
+  .sales-table .c-earned {
+    grid-area: earned;
+    justify-self: end;
+    color: var(--grey);
+  }
+
+  .sales-table .c-earned::before {
+    content: attr(data-label) ': ';
   }
 
   .sales-table .c-status {
@@ -2746,4 +2758,18 @@ select.list-filter {
 .contact-hidden ul {
   margin: 0.4rem 0 0;
   padding-left: 1.2rem;
+}
+
+/* This month's and last month's earnings on the Pulpit (owner, 2026-12-01). */
+.dashboard-earned {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1.25rem;
+  margin: 0.5rem 0 0.25rem;
+}
+
+/* Shipping on a sale (owner, 2026-12-01): an amount, not a long text. */
+#sale-shipping {
+  max-width: 10rem;
 }

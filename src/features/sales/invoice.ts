@@ -15,6 +15,8 @@ import { priceCells, type SalePricing } from './pricing';
 
 /** Days to pay (owner, 2026-11-28). */
 export const PAYMENT_DAYS = 14;
+/** The shipping line's name on the invoice (owner, 2026-12-01). */
+export const SHIPPING_NAME = 'Przesyłka';
 
 /** What the check screen shows and what is sent (the client's id in Fakturownia is found when issuing). */
 export interface InvoiceDraft {
@@ -59,22 +61,28 @@ export function invoiceDraft(
   // yet checked against a real invoice whether Fakturownia also rounds per line (not per unit): to see on the first
   // invoice with prices in grosze; the middleman refuses any gross that does not match this rule.
   const lineGross = (l: SaleLine) => grossOfLine((l.unitNetGrosze ?? 0) * (l.bags ?? 0), vatTenths);
-  const positions = paid.map((l) => ({
-    name: `${productName(l.productId) ?? '?'} ${formatBagSize(l.grams ?? 0)}`,
-    quantity: l.bags ?? 0,
-    priceNet: moneyText(l.unitNetGrosze ?? 0),
-    totalGross: moneyText(lineGross(l)),
-    tax: vatTenths / 10,
-  }));
-  const totalNet = paid.reduce((sum, l) => sum + (l.unitNetGrosze ?? 0) * (l.bags ?? 0), 0);
+  // Shipping (owner, 2026-12-01): one more line, so the invoice never needs editing in Fakturownia.
+  const shipping = sale.shippingNetGrosze;
+  const shippingGross = shipping === null ? 0 : grossOfLine(shipping, vatTenths);
+  const positions = [
+    ...paid.map((l) => ({
+      name: `${productName(l.productId) ?? '?'} ${formatBagSize(l.grams ?? 0)}`,
+      quantity: l.bags ?? 0,
+      priceNet: moneyText(l.unitNetGrosze ?? 0),
+      totalGross: moneyText(lineGross(l)),
+      tax: vatTenths / 10,
+    })),
+    ...(shipping === null ? [] : [{ name: SHIPPING_NAME, quantity: 1, priceNet: moneyText(shipping), totalGross: moneyText(shippingGross), tax: vatTenths / 10 }]),
+  ];
+  const totalNet = paid.reduce((sum, l) => sum + (l.unitNetGrosze ?? 0) * (l.bags ?? 0), 0) + (shipping ?? 0);
   return {
     ok: true,
     draft: {
       buyer: { name: client.registeredName || client.name, nip, email: client.email },
       request: { orderId: sale.id, sellDate: sale.date, issueDate: today, paymentDays: PAYMENT_DAYS, positions },
       totalNet,
-      totalGross: paid.reduce((sum, l) => sum + lineGross(l), 0),
-      lineGross: paid.map(lineGross),
+      totalGross: paid.reduce((sum, l) => sum + lineGross(l), 0) + shippingGross,
+      lineGross: [...paid.map(lineGross), ...(shipping === null ? [] : [shippingGross])],
       vatPercent: vatTenths / 10,
     },
   };

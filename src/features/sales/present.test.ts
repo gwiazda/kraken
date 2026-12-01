@@ -168,6 +168,10 @@ describe('prices on the screen (owner, 2026-11-27)', () => {
 });
 
 describe('savedTotals', () => {
+  it('includes the shipping (it is on the invoice)', () => {
+    expect(savedTotals(sale(2, { shipping_net_pln: '12.2' }), [line(2, 'S2', { unit_price_net_pln: '10', bags: '1' })], 230)).toEqual({ net: 2220, gross: 1230 + 1501 });
+  });
+
   it('adds each line\'s gross to the grosz, as the invoice does, and leaves free bags out', () => {
     // 3 × 10,01 zł = 30,03 zł net → 36,94 zł gross (36,9369); 1 × 0,99 zł → 1,22 zł (1,2177); free bag ignored
     const lines = [line(2, 'S2', { unit_price_net_pln: '10.01' }), line(3, 'S2', { bags: '1', unit_price_net_pln: '0.99' }), line(4, 'S2', { free: 'yes', unit_price_net_pln: '' })];
@@ -222,5 +226,22 @@ describe('clientSales', () => {
 
   it('has nothing for a client without sales', () => {
     expect(clientSales(sales, lines, 'C9', 230)).toEqual({ rows: [], summary: `0 sprzedaży · ${formatKg(0)} · ${formatWholePln(0)} netto · ${formatPln(0)} brutto`, incomplete: 0 });
+  });
+});
+
+describe('clientSales: earnings (owner, 2026-12-01)', () => {
+  it('shows each sale\'s earnings and margin, and the whole in the summary; ≈ with today\'s costs', () => {
+    const costOf = (productId: string, grams: number) => (productId === 'P1' && grams === 1000 ? 5000 : undefined);
+    const sales = [sale(2, { invoice_status: 'paid' }), sale(3, { date: '2026-11-20' })];
+    const lines = [line(2, 'S2', { bags: '2', unit_price_net_pln: '100', unit_cost_pln: '40' }), line(3, 'S3', { bags: '1', unit_price_net_pln: '100' })];
+    const { rows, summary } = clientSales(sales, lines, 'C1', 230, costOf);
+    expect(rows.map((r) => r.earned.replace(/\s/g, ' '))).toEqual(['≈ 50,00 zł · 50 %', '120,00 zł · 60 %']);
+    // 300 zł net, cost 80 + 50 = 130 zł: 170 zł earned, 57 % (an estimate in it: ≈)
+    expect(summary.replace(/\s/g, ' ')).toContain('zysk ≈ 170,00 zł · 57 %');
+  });
+
+  it('says how many sales are left out of the earnings', () => {
+    const { summary } = clientSales([sale(2), sale(3)], [line(2, 'S2', { unit_cost_pln: '40' }), line(3, 'S3', { bag_size_g: '250' })], 'C1', 230, () => undefined);
+    expect(summary).toContain('(bez 1 sprzedaży)');
   });
 });

@@ -10,13 +10,13 @@ import { googleErrorNodes, type ErrorDeps } from '../../ui/googleErrors';
 import { isClientDeleted, type ClientsRepository } from '../clients';
 import { DEFAULT_SETTINGS, readSettings, type CostsRepository } from '../costs';
 import type { ProductsRepository } from '../products';
-import { paidNote, readBackPaid, type SalesRepository } from '../sales';
+import { loadCostOf, paidNote, readBackPaid, type CostSources, type SalesRepository } from '../sales';
 import type { Fakturownia } from '../../core/fakturownia';
 import { CONTACT_NOTE_MAX, SNOOZE_DAYS, contactFields, contactStates, type ContactKind, type ContactLog } from './modelContacts';
 import type { ContactsRepository } from './repo';
-import { FIRST_ORDER_FROM_DAYS, PAYMENT_DAYS, QUIET_DAYS, SAMPLE_FROM_DAYS, contactsToMake, dni, unpaidInvoices, type ContactRow } from './rules';
+import { FIRST_ORDER_FROM_DAYS, PAYMENT_DAYS, QUIET_DAYS, SAMPLE_FROM_DAYS, contactsToMake, dni, monthEarnings, unpaidInvoices, type ContactRow } from './rules';
 
-export interface DashboardPageDeps extends ErrorDeps {
+export interface DashboardPageDeps extends ErrorDeps, CostSources {
   sales: SalesRepository;
   clients: ClientsRepository;
   products: ProductsRepository;
@@ -117,9 +117,9 @@ export function showDashboardPage(root: HTMLElement, deps: DashboardPageDeps, no
         if (deps.isSignedOut(error) || deps.isIgnorable(error)) throw error;
         return { contacts: [], problems: [`Nie udało się wczytać zakładki „Contacts” (${deps.describeError(error)}), więc nie widać, z kim już był kontakt ani kogo odłożono.`] };
       });
-    const all = () => Promise.all([deps.sales.load(), deps.clients.load(), deps.products.load(), vat(), contactLog()]);
+    const all = () => Promise.all([deps.sales.load(), deps.clients.load(), deps.products.load(), vat(), contactLog(), loadCostOf(deps)]);
     (fromClick ? deps.withGoogle(all) : all())
-      .then(([s, c, p, { vatTenths, problems }, k]) => {
+      .then(([s, c, p, { vatTenths, problems }, k, costed]) => {
         if (!root.isConnected) return;
         const today = localDate(deps.now());
         const clients = c.clients.map((x) => ({ id: x.id, name: x.name, deleted: isClientDeleted(x) }));
@@ -255,6 +255,17 @@ export function showDashboardPage(root: HTMLElement, deps: DashboardPageDeps, no
               ),
         );
 
+        // This month's and last month's earnings (owner, 2026-12-01), one short line.
+        const earnedLine = el(
+          'p',
+          { class: 'dashboard-earned' },
+          el('strong', {}, 'Zysk '),
+          ...(costed.problem
+            ? [el('span', { class: 'muted' }, 'nie da się policzyć (koszty torebek się nie wczytały)')]
+            : monthEarnings(s.sales, s.lines, costed.costOf, today).map((t) => el('span', {}, t))),
+          infoTip('Zysk ze sprzedaży w danym miesiącu (według daty sprzedaży): cena netto minus koszt torebek, także gratisów (kawa z ubytkiem przy paleniu i opakowanie, jak w zakładce Produkty). Przesyłka się nie liczy. Marża: jaka część ceny netto zostaje. „≈”: wśród nich są sprzedaże sprzed zapisywania kosztów, liczone dzisiejszym kosztem.'),
+        );
+
         const undoSlot = el('span', {});
         const undone = undo;
         if (undone) undoSlot.append(button('Cofnij', () => removeAll(undone.contacts, undoSlot), 'link'));
@@ -265,6 +276,7 @@ export function showDashboardPage(root: HTMLElement, deps: DashboardPageDeps, no
           ...problems.map((t) => message(t, 'error')),
           ...(unreadable ? [message('Kraken nie umie odczytać niektórych wierszy sprzedaży lub klientów, więc pulpit może być niepełny: szczegóły w zakładkach Sprzedaż i Klienci.', 'error')] : []),
           ...k.problems.map((t) => message(t, 'error')),
+          earnedLine,
           contactBlock,
           payBlock,
         );

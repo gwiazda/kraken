@@ -8,10 +8,14 @@
 // Prices (owner, 2026-11-27; until then none): a sale's prices are worked out by the invoice price rules (pricing.ts)
 // and saved with it: each line's net price ("unit_price_net_pln", migration 10) and whether it is the client's special
 // price or the discounted one ("price_kind"), and the sale's discount ("discount_percent", migration 16).
+// Margin (owner, 2026-12-01; migration 19): each line's cost of one bag ("unit_cost_pln", from Products: beans with the
+// roast loss, and packaging), saved with the sale like the prices. Shipping (owner, 2026-12-01): a sale may carry a
+// shipping charge ("shipping_net_pln"), typed as gross, invoiced as one more line "Przesyłka"; not in the margin.
 // Pure: no Google, no screen.
 
 import { isValidDate } from '../../core/dates';
-import { parseMoney } from '../../core/numbers';
+import { moneyText, parseMoney } from '../../core/numbers';
+import { lineGross, netOf, roundGrosze } from '../../domain/prices';
 import { percentFromCell } from '../../domain/percent';
 import { BAG_SIZES_G, isBagSize } from '../../domain/bagSizes';
 
@@ -19,9 +23,9 @@ import { BAG_SIZES_G, isBagSize } from '../../domain/bagSizes';
 export type Fields = Readonly<Record<string, string>>;
 
 export const SALES_TAB = 'Sales';
-export const SALE_COLUMNS = ['date', 'kind', 'client_id', 'place', 'reason', 'invoice_status', 'invoice_number', 'invoice_date', 'paid_date', 'notes', 'discount_percent', 'fakturownia_id', 'fakturownia_url'] as const;
+export const SALE_COLUMNS = ['date', 'kind', 'client_id', 'place', 'reason', 'invoice_status', 'invoice_number', 'invoice_date', 'paid_date', 'notes', 'discount_percent', 'fakturownia_id', 'fakturownia_url', 'shipping_net_pln'] as const;
 export const SALE_LINES_TAB = 'Sale lines';
-export const LINE_COLUMNS = ['sale_id', 'position', 'product_id', 'bag_size_g', 'bags', 'unit_price_net_pln', 'free', 'price_kind'] as const;
+export const LINE_COLUMNS = ['sale_id', 'position', 'product_id', 'bag_size_g', 'bags', 'unit_price_net_pln', 'free', 'price_kind', 'unit_cost_pln'] as const;
 
 /** How a saved line price was reached: the client's special price, or the main price minus the sale's discount. */
 export type PriceKind = 'special' | 'discount';
@@ -64,6 +68,8 @@ export interface Sale {
   readonly fakturowniaId: number | null;
   /** That invoice's own page in Fakturownia; '' when none. */
   readonly fakturowniaUrl: string;
+  /** The shipping charged on the invoice, net (grosze); null when none (owner, 2026-12-01). */
+  readonly shippingNetGrosze: number | null;
   readonly createdBy: string;
   readonly problems: readonly string[];
   readonly deletedAt: string;
@@ -84,6 +90,8 @@ export interface SaleLine {
   /** The saved net price of one bag (grosze); null when none is saved (a free bag, a sample, or not priced yet). */
   readonly unitNetGrosze: number | null;
   readonly priceKind: PriceKind | null;
+  /** The saved cost of one bag (grosze), for the margin; null when none is saved (saved before 2026-12-01, a sample). */
+  readonly unitCostGrosze: number | null;
   /** Cells Kraken could not read, one sentence each. */
   readonly problems: readonly string[];
   readonly deletedAt: string;
@@ -121,6 +129,10 @@ export function saleFromFields(fields: Fields, row: number): Sale {
       return text(fields, 'fakturownia_id') !== '' && Number.isSafeInteger(id) && id > 0 ? id : null;
     })(),
     fakturowniaUrl: text(fields, 'fakturownia_url').startsWith('https://') ? text(fields, 'fakturownia_url') : '',
+    shippingNetGrosze: (() => {
+      const grosze = parseMoney(text(fields, 'shipping_net_pln'));
+      return typeof grosze === 'number' && grosze > 0 ? grosze : null;
+    })(),
     discountTenths: (() => {
       const tenths = percentFromCell(text(fields, 'discount_percent'));
       return typeof tenths === 'number' && tenths > 0 ? tenths : null;
@@ -187,6 +199,10 @@ export function lineFromFields(fields: Fields, row: number): SaleLine {
       return typeof grosze === 'number' ? grosze : null;
     })(),
     priceKind: (['special', 'discount'] as const).find((k) => k === text(fields, 'price_kind')) ?? null,
+    unitCostGrosze: (() => {
+      const grosze = parseMoney(text(fields, 'unit_cost_pln'));
+      return typeof grosze === 'number' ? grosze : null;
+    })(),
     problems,
     deletedAt: text(fields, 'deleted_at'),
     source: fields,
@@ -238,6 +254,8 @@ export interface SaleForm {
   clientId: string;
   place: string;
   notes: string;
+  /** Shipping charged, gross, as typed ("15", "15,50"); '' for none. Sales only. */
+  shipping: string;
   lines: LineForm[];
 }
 
@@ -246,6 +264,7 @@ export interface SaleErrors {
   client?: string;
   place?: string;
   notes?: string;
+  shipping?: string;
   lines?: string;
   /** Per line, in order. */
   line: (string | undefined)[];
@@ -253,15 +272,36 @@ export interface SaleErrors {
 
 export const emptyLine = (kind: SaleKind = 'sale'): LineForm => ({ productId: '', grams: String(defaultGrams(kind)), bags: '1', free: false });
 
-export const emptySaleForm = (today: string): SaleForm => ({ date: today, kind: 'sale', clientId: '', place: '', notes: '', lines: [emptyLine()] });
+export const emptySaleForm = (today: string): SaleForm => ({ date: today, kind: 'sale', clientId: '', place: '', notes: '', shipping: '', lines: [emptyLine()] });
 
-export function formFromSale(sale: Sale, lines: readonly SaleLine[]): SaleForm {
+/** The most a shipping charge can be (gross, grosze): a typo guard. */
+export const MAX_SHIPPING_GROSZE = 100000;
+
+/**
+ * Shipping as invoiced (owner, 2026-12-01): the gross typed becomes a net price to the grosz (invoices are worked out
+ * from net prices), and the gross the invoice will then show, which can differ by a grosz (15,00 zł → 12,20 zł net →
+ * 15,01 zł gross). null for nothing typed (or 0); undefined when it cannot be read or is too much.
+ */
+export function shippingFromGross(typed: string, vatTenths: number): { net: number; gross: number } | null | undefined {
+  const gross = parseMoney(typed);
+  if (gross === null || gross === 0) return null;
+  if (gross === undefined || gross > MAX_SHIPPING_GROSZE) return undefined;
+  const net = roundGrosze(netOf(gross, vatTenths));
+  return { net, gross: lineGross(net, vatTenths) };
+}
+
+/** A saved shipping charge as the form shows it: its gross on the invoice, "15,01"; '' for none. */
+export const shippingText = (netGrosze: number | null, vatTenths: number) => (netGrosze === null ? '' : moneyText(lineGross(netGrosze, vatTenths)).replace('.', ','));
+
+/** `vatTenths`: for the shipping's gross. */
+export function formFromSale(sale: Sale, lines: readonly SaleLine[], vatTenths = 230): SaleForm {
   return {
     date: sale.date,
     kind: sale.kind ?? 'sale',
     clientId: sale.clientId,
     place: sale.place,
     notes: sale.notes,
+    shipping: sale.kind === 'sale' ? shippingText(sale.shippingNetGrosze, vatTenths) : '',
     lines: lines.map((l) => ({
       productId: l.productId,
       grams: l.grams === null ? text(l.source, 'bag_size_g') : String(l.grams),
@@ -285,6 +325,7 @@ export function validateSale(
   form: SaleForm,
   clientIds: readonly string[],
   productIds: readonly string[],
+  vatTenths = 230,
 ): { ok: true; fields: Record<string, string>; lines: Record<string, string>[] } | { ok: false; errors: SaleErrors } {
   const errors: SaleErrors = { line: form.lines.map(() => undefined) };
   if (!isValidDate(form.date)) errors.date = 'Wybierz datę.';
@@ -294,6 +335,8 @@ export function validateSale(
   if (form.kind === 'sample' && form.clientId !== '' && !clientIds.includes(form.clientId)) errors.client = 'Wybierz klienta z listy.';
   if (place.length > 200) errors.place = 'Najwyżej 200 znaków.';
   if (form.notes.length > 2000) errors.notes = 'Najwyżej 2000 znaków.';
+  const shipping = form.kind === 'sale' ? shippingFromGross(form.shipping, vatTenths) : null;
+  if (shipping === undefined) errors.shipping = `Przesyłka: wpisz kwotę brutto w złotych, np. 15 albo 15,50 (najwyżej ${MAX_SHIPPING_GROSZE / 100} zł), albo zostaw puste.`;
   if (form.lines.length === 0) errors.lines = 'Dodaj co najmniej jeden produkt.';
   const lines = form.lines.map((line, i) => {
     const bags = typedBags(line.bags);
@@ -312,7 +355,7 @@ export function validateSale(
       free: form.kind === 'sale' && line.free ? 'yes' : '',
     };
   });
-  const failed = [errors.date, errors.client, errors.place, errors.notes, errors.lines, ...errors.line].some((e) => e);
+  const failed = [errors.date, errors.client, errors.place, errors.notes, errors.shipping, errors.lines, ...errors.line].some((e) => e);
   if (failed) return { ok: false, errors };
   return {
     ok: true,
@@ -322,6 +365,7 @@ export function validateSale(
       client_id: form.kind === 'own_use' ? '' : form.clientId,
       place: form.kind === 'sample' && form.clientId === '' ? place : '',
       notes: form.notes,
+      shipping_net_pln: shipping ? moneyText(shipping.net) : '',
     },
     lines,
   };

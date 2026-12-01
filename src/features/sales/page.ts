@@ -14,6 +14,10 @@ import { googleErrorNodes } from '../../ui/googleErrors';
 import { isClientDeleted, sortClients, type Client, type ClientsRepository, type SpecialPrice, type SpecialPricesRepository } from '../clients';
 import { activeDiscounts, readSettings, type CostsRepository, type Discount } from '../costs';
 import { isProductDeleted, sortProducts, type Product, type ProductsRepository } from '../products';
+import { loadCostOf } from './costsLoad';
+import type { LotsRepository } from '../lots';
+import type { RoastsRepository } from '../roasts';
+import { costCells, earningsNow, earningsText, lineCosts, saleEarnings, type CostOf } from './margin';
 import {
   DATE_LABELS,
   HEADING_LABELS,
@@ -36,6 +40,7 @@ import {
   needsInvoiceDate,
   suggestedInvoiceDate,
   typedBags,
+  shippingFromGross,
   validateSale,
   type Sale,
   type SaleForm,
@@ -62,6 +67,9 @@ export interface SalesPageDeps {
   /** For a sale's prices (owner, 2026-11-27): the clients' special prices, and VAT and discounts. */
   prices: SpecialPricesRepository;
   costs: CostsRepository;
+  /** With products and costs: what one bag costs, for the margin (owner, 2026-12-01). */
+  lots: LotsRepository;
+  roasts: RoastsRepository;
   /** Fakturownia through Kraken's middleman (owner, 2026-11-28): issuing invoices, reading which are paid. */
   fakturownia: Fakturownia;
   whoAmI: () => Promise<string>;
@@ -91,6 +99,10 @@ export function showSalesPage(root: HTMLElement, deps: SalesPageDeps, note?: str
   let vatTenths = 230;
   /** Why prices cannot be worked out now ('' when they can): Special prices or Packaging & discounts did not load. */
   let pricesUnavailable = '';
+  /** Today's cost of one bag (owner, 2026-12-01: the margin); nothing known when the costs could not be read. */
+  let costOf: CostOf = () => undefined;
+  /** Why the costs are not known ('' when they are): the margin is then not shown, and saving keeps the saved costs. */
+  let costsProblem = '';
   let problems: string[] = [];
   /** The filter shown: Sales always opens on the invoices to issue (owner, 2026-11-26). */
   let filter: SalesFilter = 'to_issue';
@@ -153,9 +165,10 @@ export function showSalesPage(root: HTMLElement, deps: SalesPageDeps, note?: str
           return { d: null, costs: null, error: deps.describeError(error) };
         },
       );
-    const all = () => Promise.all([deps.repo.load(), deps.clients.load(), deps.products.load(), deps.notes.load(), pricing()]);
+    // What a bag costs (beans, lots, roasts, packaging): if it cannot be read, Sales still works, without the margin.
+    const all = () => Promise.all([deps.repo.load(), deps.clients.load(), deps.products.load(), deps.notes.load(), pricing(), loadCostOf(deps)]);
     (fromClick ? deps.withGoogle(all) : all())
-      .then(([s, c, p, n, priced]) => {
+      .then(([s, c, p, n, priced, costed]) => {
         if (!root.isConnected) return;
         sales = s.sales;
         lines = s.lines;
@@ -166,10 +179,13 @@ export function showSalesPage(root: HTMLElement, deps: SalesPageDeps, note?: str
         deals = priced.d?.deals ?? [];
         vatTenths = settings?.settings.vatTenths ?? vatTenths;
         discounts = priced.costs ? activeDiscounts(priced.costs.discounts).discounts : [];
+        costOf = costed.costOf;
+        costsProblem = costed.problem;
         pricesUnavailable = priced.error ? `Nie udało się wczytać cen (${priced.error}), więc sprzedaży nie da się teraz zapisać. Odśwież stronę.` : '';
         const active = s.sales.filter((x) => !isDeleted(x));
         const activeIds = new Set(active.map((x) => x.id));
         problems = [
+          ...(costsProblem ? [costsProblem] : []),
           ...s.problems,
           ...c.problems,
           ...p.problems,
@@ -304,7 +320,7 @@ export function showSalesPage(root: HTMLElement, deps: SalesPageDeps, note?: str
       const extra = el('tr', { class: 'confirm-row', hidden: '' });
       const sale = r.sale;
       const inline = (...children: (Node | string)[]) => {
-        extra.replaceChildren(el('td', { colspan: '9' }, ...children));
+        extra.replaceChildren(el('td', { colspan: '10' }, ...children));
         extra.hidden = false;
       };
       /** Puts the status dropdown back to the stored status (a date box closed without saving). */
@@ -388,6 +404,11 @@ export function showSalesPage(root: HTMLElement, deps: SalesPageDeps, note?: str
           el('td', { class: 'c-items' }, r.items),
           el('td', { class: 'num nowrap c-bags' }, r.bags || el('span', { class: 'muted' }, '—')),
           el('td', { class: `num nowrap c-net${r.net ? '' : ' c-empty'}` }, r.net || el('span', { class: 'muted' }, '—')),
+          // What the sale earned and its margin (owner, 2026-12-01); "≈": today's costs (saved before costs were saved).
+          (() => {
+            const earned = earningsText(saleEarnings(sale, linesOf(lines, sale.id), costOf));
+            return el('td', { class: `num nowrap c-earned${earned ? '' : ' c-empty'}`, 'data-label': 'Zysk' }, earned || el('span', { class: 'muted' }, '—'));
+          })(),
           statusCell,
           el(
             'td',
@@ -431,7 +452,7 @@ export function showSalesPage(root: HTMLElement, deps: SalesPageDeps, note?: str
             el(
               'table',
               { class: 'data-table sales-table' },
-              el('thead', {}, el('tr', {}, ...['Data', 'Rodzaj', 'Klient / miejsce', 'Produkty', 'Ilość', 'Netto', 'Faktura', 'Wystawiona', ''].map((h) => el('th', { scope: 'col' }, h)))),
+              el('thead', {}, el('tr', {}, ...['Data', 'Rodzaj', 'Klient / miejsce', 'Produkty', 'Ilość', 'Netto', 'Zysk', 'Faktura', 'Wystawiona', ''].map((h) => el('th', { scope: 'col' }, h)))),
               el('tbody', {}, ...rows.flatMap(row)),
             ),
           ),
@@ -466,7 +487,7 @@ export function showSalesPage(root: HTMLElement, deps: SalesPageDeps, note?: str
     statesKnown = null;
     deps.formOpened();
     const existingLines = sale ? linesOf(lines, sale.id) : [];
-    const form: SaleForm = sale ? formFromSale(sale, existingLines) : emptySaleForm(today());
+    const form: SaleForm = sale ? formFromSale(sale, existingLines, vatTenths) : emptySaleForm(today());
     if (form.lines.length === 0) form.lines.push(emptyLine(form.kind));
     /** The form as saved: an invoice is issued only from a saved sale with nothing changed since. */
     const saved = JSON.stringify(form);
@@ -482,8 +503,36 @@ export function showSalesPage(root: HTMLElement, deps: SalesPageDeps, note?: str
     const linesHolder = el('div', {});
     const totalLine = el('p', { class: 'sale-total' });
     const pricesBox = el('fieldset', { class: 'form-section' });
-    /** The saved sale, for prices that stay once its invoice is issued. */
+    /** The saved sale, for prices (and costs) that stay once its invoice is issued. */
     const storedPrices = sale ? { sale, lines: existingLines } : null;
+    const issuedSale = sale !== null && sale.kind === 'sale' && (sale.status === 'issued' || sale.status === 'paid');
+    /** Each line's cost of one bag as saving will store it; without today's costs, the saved ones stay. */
+    const costsNow = (toPrice: ReturnType<typeof linesToPrice>) =>
+      costsProblem ? lineCosts(toPrice, () => undefined, { sale: { status: 'issued' }, lines: existingLines }) : lineCosts(toPrice, costOf, storedPrices);
+
+    // Shipping (owner, 2026-12-01): typed as gross, invoiced as "Przesyłka"; fixed once the invoice is issued.
+    const shippingInput = el('input', { id: 'sale-shipping', type: 'text', inputmode: 'decimal', autocomplete: 'off', placeholder: 'np. 15', 'aria-describedby': 'sale-shipping-hint' });
+    shippingInput.value = form.shipping;
+    shippingInput.disabled = issuedSale;
+    const shippingHint = el('p', { class: 'field-hint', id: 'sale-shipping-hint' });
+    const renderShippingHint = () => {
+      const s = shippingFromGross(form.shipping, vatTenths);
+      const onInvoice = s ? `Na fakturze: „Przesyłka” ${formatPln(s.net)} netto + VAT ${formatPercent(vatTenths)} = ${formatPln(s.gross)} brutto. Nie liczy się do zysku.` : '';
+      shippingHint.textContent = issuedSale
+        ? `Faktura jest już wystawiona, więc przesyłki nie da się tu zmienić.${onInvoice ? ` ${onInvoice}` : ''}`
+        : s === undefined
+          ? 'Wpisz kwotę brutto w złotych, np. 15 albo 15,50.'
+          : s === null
+            ? 'Kwota brutto, którą płaci klient (zostaw puste, jeśli bez przesyłki). Trafi na fakturę jako „Przesyłka”; nie liczy się do zysku.'
+            : onInvoice;
+    };
+    renderShippingHint();
+    const shippingBox = el(
+      'fieldset',
+      { class: 'form-section' },
+      el('legend', {}, 'Przesyłka'),
+      el('div', { class: 'field' }, el('label', { for: shippingInput.id }, 'Przesyłka (brutto, zł)'), shippingInput, shippingHint),
+    );
     /** The form's lines and their prices now (what saving will store). */
     const priced = () => {
       const toPrice = linesToPrice(form.lines, form.kind);
@@ -492,11 +541,16 @@ export function showSalesPage(root: HTMLElement, deps: SalesPageDeps, note?: str
     /** A sale's prices, live (owner, 2026-11-27): what saving will store. Samples and own use have none. */
     const renderPrices = () => {
       pricesBox.hidden = form.kind !== 'sale';
+      shippingBox.hidden = pricesBox.hidden;
       if (pricesBox.hidden) return;
       // Without special prices and discounts any price shown would be wrong: say why instead.
       if (pricesUnavailable) return void pricesBox.replaceChildren(el('legend', {}, 'Ceny'), message(pricesUnavailable, 'error'));
       const now = priced();
-      const view = priceView(now.toPrice, now.pricing, productName, discountName, vatTenths);
+      const shipping = shippingFromGross(form.shipping, vatTenths) ?? null;
+      const view = priceView(now.toPrice, now.pricing, productName, discountName, vatTenths, shipping?.net ?? null);
+      // An invoice issued before costs were saved (e.g. imported) has its margin worked out with today's costs.
+      const earned = earningsNow(now.toPrice, now.pricing, costsNow(now.toPrice));
+      const estimated = issuedSale && existingLines.some((l) => l.unitCostGrosze === null);
       pricesBox.replaceChildren(
         el('legend', {}, 'Ceny '),
         el('p', { class: 'muted small' }, view.summary, ' ', infoTip('Cena specjalna klienta (zakładka Klienci), jeśli ją ma; inaczej cena hurtowa: główna cena bez VAT minus rabat za wagę kawy na fakturze (Opakowania i rabaty), zaokrąglona do pełnych złotych. Ceny zapisują się z tą sprzedażą; dopóki faktura nie jest wystawiona, każde zapisanie liczy je od nowa. Po wystawieniu faktury zapisane ceny zostają.')),
@@ -525,7 +579,27 @@ export function showSalesPage(root: HTMLElement, deps: SalesPageDeps, note?: str
             ),
           )),
         ),
-        el('p', { class: 'sale-total' }, 'Razem netto: ', el('strong', {}, view.total), ' · brutto: ', el('strong', {}, view.totalGross), ` (VAT ${formatPercent(vatTenths)})`),
+        el(
+          'p',
+          { class: 'sale-total' },
+          'Razem netto: ',
+          el('strong', {}, view.total),
+          ' · brutto: ',
+          el('strong', {}, view.totalGross),
+          ` (VAT ${formatPercent(vatTenths)}${shipping ? `; w tym przesyłka ${formatPln(shipping.gross)} brutto` : ''})`,
+        ),
+        el(
+          'p',
+          { class: 'sale-earned' },
+          'Zysk: ',
+          earned
+            ? el('strong', {}, earningsText({ ...earned, estimated }))
+            : el('span', { class: 'muted' }, costsProblem ? 'nie da się policzyć (koszty się nie wczytały)' : 'nie da się policzyć: brak ceny albo kosztu torebki (zakładka Produkty)'),
+          ' ',
+          infoTip(
+            'Zysk: cena netto minus koszt torebek (kawa z ubytkiem przy paleniu i opakowanie, jak w zakładce Produkty), także gratisów. Przesyłka się nie liczy. Marża: jaka część ceny netto zostaje. Koszt zapisuje się ze sprzedażą; po wystawieniu faktury zostaje. „≈”: faktura sprzed zapisywania kosztów, liczona dzisiejszym kosztem.',
+          ),
+        ),
       );
     };
 
@@ -737,7 +811,7 @@ export function showSalesPage(root: HTMLElement, deps: SalesPageDeps, note?: str
         sale,
         existingLines,
       );
-      const result = validateSale(form, clientIds, productIds);
+      const result = validateSale(form, clientIds, productIds, vatTenths);
       if (!result.ok) {
         const e = result.errors;
         errorBox.replaceChildren(...[e.date, e.client, e.place, e.notes, e.lines, ...e.line].filter((t): t is string => !!t).map((t) => message(t, 'error')));
@@ -751,9 +825,12 @@ export function showSalesPage(root: HTMLElement, deps: SalesPageDeps, note?: str
         return;
       }
       // The prices are worked out now and saved with the sale (owner, 2026-11-27); samples and own use get none.
-      const cells = priceCells(priced().pricing);
+      const now = priced();
+      const cells = priceCells(now.pricing);
+      // Each line's cost of one bag, saved with it for the margin (owner, 2026-12-01); sales only.
+      const costs = form.kind === 'sale' ? costCells(costsNow(now.toPrice)) : [];
       const fields = { ...result.fields, ...cells.sale };
-      const wantedLines = result.lines.map((l, i) => ({ ...l, ...cells.lines[i] }));
+      const wantedLines = result.lines.map((l, i) => ({ ...l, ...cells.lines[i], unit_cost_pln: costs[i]?.unit_cost_pln ?? '' }));
       setBusy(true);
       appBusy(true);
       formSaving = true;
@@ -810,6 +887,7 @@ export function showSalesPage(root: HTMLElement, deps: SalesPageDeps, note?: str
       el('fieldset', { class: 'form-section' }, whoLegend, whoHolder),
       el('fieldset', { class: 'form-section' }, el('legend', {}, 'Produkty'), linesHolder, totalLine),
       pricesBox,
+      shippingBox,
       el('fieldset', { class: 'form-section' }, el('legend', {}, 'Uwagi'), el('div', { class: 'field field-wide' }, el('label', { for: notes.id, class: 'visually-hidden' }, 'Uwagi'), notes)),
       errorBox,
       el('div', { class: 'actions' }, saveButton, cancelButton),
@@ -1046,6 +1124,7 @@ export function showSalesPage(root: HTMLElement, deps: SalesPageDeps, note?: str
           el('strong', {}, formatPln(draft.totalGross)),
           ` (VAT ${draft.vatPercent} %)`,
         ),
+        el('p', { class: 'sale-earned' }, 'Zysk na tej fakturze: ', el('strong', {}, earningsText(saleEarnings(sale, saleLines, costOf)) || '— (brak kosztu torebki)')),
         el(
           'p',
           { class: 'muted small' },

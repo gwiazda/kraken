@@ -1,6 +1,7 @@
 // The Sales section on a client's page (owner, 2026-11-28: "when I open a client's details I would like to know how
-// much I sold to them, the list of invoices"): the totals, and each sale with its invoice, kg and amounts. It loads on
-// its own (sales, and VAT from Packaging & discounts), so the client form never waits for it. Read only.
+// much I sold to them, the list of invoices"): the totals, and each sale with its invoice, kg, amounts and what it
+// earned (owner, 2026-12-01). It loads on its own (sales, VAT, today's bag costs), so the client form never waits for
+// it. Read only.
 
 import { count } from '../../core/polish';
 import { formatPercent } from '../../domain/percent';
@@ -8,8 +9,9 @@ import { busy, cardTable, el, message } from '../../ui/dom';
 import { DEFAULT_SETTINGS, readSettings, type CostsRepository } from '../costs';
 import { clientSales } from './present';
 import type { SalesRepository } from './repo';
+import { loadCostOf, type CostSources } from './costsLoad';
 
-export interface ClientSalesDeps {
+export interface ClientSalesDeps extends CostSources {
   repo: SalesRepository;
   costs: CostsRepository;
   withGoogle: <T>(action: () => Promise<T>) => Promise<T>;
@@ -40,11 +42,12 @@ export function clientSalesSection(client: { id: string; name: string }, deps: C
           return { vatTenths: DEFAULT_SETTINGS.vatTenths, problems: [`Nie udało się wczytać stawki VAT (${deps.describeError(error)}), więc brutto liczone jest z ${formatPercent(DEFAULT_SETTINGS.vatTenths)}.`] };
         },
       );
-    const all = () => Promise.all([deps.repo.load(), vat()]);
+    const all = () => Promise.all([deps.repo.load(), vat(), loadCostOf(deps)]);
     (fromClick ? deps.withGoogle(all) : all())
-      .then(([stored, { vatTenths, problems }]) => {
+      .then(([stored, { vatTenths, problems: vatProblems }, costed]) => {
         if (!section.isConnected) return; // the client's page was left meanwhile
-        const { rows, summary, incomplete } = clientSales(stored.sales, stored.lines, client.id, vatTenths);
+        const problems = [...vatProblems, ...(costed.problem ? [costed.problem] : [])];
+        const { rows, summary, incomplete } = clientSales(stored.sales, stored.lines, client.id, vatTenths, costed.costOf);
         // Rows of the Sales tabs Kraken could not read may belong to this client: the totals may then be too low.
         const notes = [
           ...problems.map((text) => message(text, 'error')),
@@ -63,7 +66,7 @@ export function clientSalesSection(client: { id: string; name: string }, deps: C
               el(
                 'table',
                 { class: 'data-table' },
-                el('thead', {}, el('tr', {}, ...['Data', 'Faktura', 'Stan', 'Kawa', 'Netto', 'Brutto'].map((h, i) => el('th', { scope: 'col', ...(i >= 3 ? { class: 'num' } : {}) }, h)))),
+                el('thead', {}, el('tr', {}, ...['Data', 'Faktura', 'Stan', 'Kawa', 'Netto', 'Brutto', 'Zysk'].map((h, i) => el('th', { scope: 'col', ...(i >= 3 ? { class: 'num' } : {}) }, h)))),
                 el(
                   'tbody',
                   {},
@@ -85,6 +88,7 @@ export function clientSalesSection(client: { id: string; name: string }, deps: C
                       amount(r.kg),
                       amount(r.net),
                       amount(r.gross),
+                      amount(r.earned),
                     ),
                   ),
                 ),

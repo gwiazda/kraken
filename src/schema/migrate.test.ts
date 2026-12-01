@@ -382,16 +382,42 @@ describe('version 18', () => {
     expect(MIGRATIONS[16]?.steps).toEqual([
       { kind: 'add-tab', tab: 'Contacts', headers: ['id', 'client_id', 'place', 'kind', 'date', 'until', 'note', 'created_at', 'updated_at', 'created_by', 'deleted_at'] },
     ]);
-    expect(APP_SCHEMA_VERSION).toBe(18);
   });
 
   it('updates a version 17 sheet with only the new tab; every sale stays as it was', async () => {
     const google = sheetAt(17, [{ title: 'Sales', sheetId: 3, rows: [[...header], [...sale]] }]);
-    const result = await migrateSpreadsheet(googleSheetOps(google), ID, { backup: true, now, migrations: MIGRATIONS, appVersion: APP_SCHEMA_VERSION });
+    const result = await migrateSpreadsheet(googleSheetOps(google), ID, { backup: true, now, migrations: MIGRATIONS.slice(0, 17), appVersion: 18 });
     expect(result).toMatchObject({ fromVersion: 17, toVersion: 18 });
     expect(tab(google, 'Sales')?.rows).toEqual([header, sale]);
     expect(tab(google, 'Contacts')?.rows).toEqual([['id', 'client_id', 'place', 'kind', 'date', 'until', 'note', 'created_at', 'updated_at', 'created_by', 'deleted_at']]);
     expect(tab(google, META_TAB)?.rows[2]).toEqual(['schema_version', '18']);
+  });
+});
+
+describe('version 19', () => {
+  const salesHeader = ['id', 'date', 'kind', 'client_id', 'fakturownia_url', 'created_at', 'updated_at', 'created_by', 'deleted_at'];
+  const sale = ['S1', '2026-11-20', 'sale', 'C1', '', '2026-11-20T10:00:00.000Z', '2026-11-20T10:00:00.000Z', 'owner@example.com', ''];
+  const linesHeader = ['id', 'sale_id', 'bags', 'unit_price_net_pln', 'price_kind', 'created_at', 'updated_at', 'created_by', 'deleted_at'];
+  const line = ['L1', 'S1', '2', '41', 'discount', '2026-11-20T10:00:00.000Z', '2026-11-20T10:00:00.000Z', 'owner@example.com', ''];
+
+  it("adds each sale line's cost and a sale's shipping, agreed on 2026-12-01", () => {
+    expect(MIGRATIONS[17]?.steps).toEqual([
+      { kind: 'add-columns', tab: 'Sale lines', columns: ['unit_cost_pln'] },
+      { kind: 'add-columns', tab: 'Sales', columns: ['shipping_net_pln'] },
+    ]);
+    expect(APP_SCHEMA_VERSION).toBe(19);
+  });
+
+  it('updates a version 18 sheet with only the two header cells; every sale and line stays as it was', async () => {
+    const google = sheetAt(18, [
+      { title: 'Sales', sheetId: 3, rows: [[...salesHeader], [...sale]] },
+      { title: 'Sale lines', sheetId: 4, rows: [[...linesHeader], [...line]] },
+    ]);
+    const result = await migrateSpreadsheet(googleSheetOps(google), ID, { backup: true, now, migrations: MIGRATIONS, appVersion: APP_SCHEMA_VERSION });
+    expect(result).toMatchObject({ fromVersion: 18, toVersion: 19 });
+    expect(tab(google, 'Sales')?.rows).toEqual([[...salesHeader, 'shipping_net_pln'], sale]);
+    expect(tab(google, 'Sale lines')?.rows).toEqual([[...linesHeader, 'unit_cost_pln'], line]);
+    expect(tab(google, META_TAB)?.rows[2]).toEqual(['schema_version', '19']);
   });
 });
 
