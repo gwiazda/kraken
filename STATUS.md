@@ -5,7 +5,7 @@ _Last updated: 2026-12-01_
 Snapshot of where work stopped. Rewritten at the end of each session; see `CLAUDE.md` for lasting decisions.
 
 ## Done (all merged and live at https://gwiazda.github.io/kraken/)
-- Sign-in, choose/create the Kraken sheet, versioned migrations with backup (sheet needs **data version 18**, 19 after the margin PR:
+- Sign-in, choose/create the Kraken sheet, versioned migrations with backup (sheet needs **data version 18**, 20 after the margin PR:
   "Special prices" (#36), "Sale notes" tabs, the products' status, the discounts' from_kg, the sales' price and Fakturownia columns, the Contacts tab; the owner clicks "Aktualizuj teraz" once if Kraken asks).
 - Lots, Roasts and Sync with RoasTime (lots and roasts in one step, stock left per lot).
 - Products (the one place for prices, beans, cost of one bag), Product planner, Packaging & discounts.
@@ -31,7 +31,8 @@ Snapshot of where work stopped. Rewritten at the end of each session; see `CLAUD
   have grosze).
 
 ## In progress
-- **Margin and shipping** (branch `claude/margin-shipping`, data version 19): earned złoty and margin per invoice
+- **Margin and shipping** (branch `claude/margin-shipping`, data versions 19 and 20; the owner's sheet is already at 19
+  from a local copy, so the live site refuses it until this is merged): earned złoty and margin per invoice
   (sale's page, Sales list, client's page, Pulpit); shipping typed on a sale, invoiced as "Przesyłka".
 - The imported invoices (09–11/2026) have no Fakturownia id, so their paid status is set by hand; the owner may send
   the unpaid ones' links to link them (offered 2026-12-01).

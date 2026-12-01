@@ -166,6 +166,7 @@ Everything must be **migration-proof**; full rules in `docs/REQUIREMENTS.md` sec
   (`migrationTypes.ts`: `add-tab`, and `add-columns` which writes only new header cells after the last one, skipping columns already there; no delete step exists). The runner is `src/schema/migrate.ts`. Never edit a
   released migration: add a new one. New sheets are built from the same migration steps in one request (`initialTabs`).
 - Raise `APP_SCHEMA_VERSION` in `src/schema/meta.ts` only together with a migration and its tests (a test checks they match).
+- A migration counts as released as soon as it has run on the owners' sheet, including from a local copy (`npm run dev` uses the real sheet): after that it is never changed, a new one is added (2026-12-01: version 19 ran locally before `shipping_name` was added to it, so that became version 20).
   An app that sees a newer schema version than it knows must not write.
 
 ## Security rules

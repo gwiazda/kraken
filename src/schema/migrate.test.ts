@@ -403,21 +403,38 @@ describe('version 19', () => {
   it("adds each sale line's cost and a sale's shipping, agreed on 2026-12-01", () => {
     expect(MIGRATIONS[17]?.steps).toEqual([
       { kind: 'add-columns', tab: 'Sale lines', columns: ['unit_cost_pln'] },
-      { kind: 'add-columns', tab: 'Sales', columns: ['shipping_net_pln', 'shipping_name'] },
+      { kind: 'add-columns', tab: 'Sales', columns: ['shipping_net_pln'] },
     ]);
-    expect(APP_SCHEMA_VERSION).toBe(19);
   });
 
-  it('updates a version 18 sheet with only the three header cells; every sale and line stays as it was', async () => {
+  it('updates a version 18 sheet with only the two header cells; every sale and line stays as it was', async () => {
     const google = sheetAt(18, [
       { title: 'Sales', sheetId: 3, rows: [[...salesHeader], [...sale]] },
       { title: 'Sale lines', sheetId: 4, rows: [[...linesHeader], [...line]] },
     ]);
-    const result = await migrateSpreadsheet(googleSheetOps(google), ID, { backup: true, now, migrations: MIGRATIONS, appVersion: APP_SCHEMA_VERSION });
+    const result = await migrateSpreadsheet(googleSheetOps(google), ID, { backup: true, now, migrations: MIGRATIONS.slice(0, 18), appVersion: 19 });
     expect(result).toMatchObject({ fromVersion: 18, toVersion: 19 });
-    expect(tab(google, 'Sales')?.rows).toEqual([[...salesHeader, 'shipping_net_pln', 'shipping_name'], sale]);
+    expect(tab(google, 'Sales')?.rows).toEqual([[...salesHeader, 'shipping_net_pln'], sale]);
     expect(tab(google, 'Sale lines')?.rows).toEqual([[...linesHeader, 'unit_cost_pln'], line]);
     expect(tab(google, META_TAB)?.rows[2]).toEqual(['schema_version', '19']);
+  });
+});
+
+describe('version 20', () => {
+  const header = ['id', 'date', 'kind', 'client_id', 'shipping_net_pln', 'created_at', 'updated_at', 'created_by', 'deleted_at'];
+  const sale = ['S1', '2026-12-01', 'sale', 'C1', '12.2', '2026-12-01T10:00:00.000Z', '2026-12-01T10:00:00.000Z', 'owner@example.com', ''];
+
+  it("adds the name of a sale's extra invoice line, agreed on 2026-12-01 (19 had already run, so its own version)", () => {
+    expect(MIGRATIONS[18]?.steps).toEqual([{ kind: 'add-columns', tab: 'Sales', columns: ['shipping_name'] }]);
+    expect(APP_SCHEMA_VERSION).toBe(20);
+  });
+
+  it('updates a version 19 sheet with only the header cell; every sale stays as it was', async () => {
+    const google = sheetAt(19, [{ title: 'Sales', sheetId: 3, rows: [[...header], [...sale]] }]);
+    const result = await migrateSpreadsheet(googleSheetOps(google), ID, { backup: true, now, migrations: MIGRATIONS, appVersion: APP_SCHEMA_VERSION });
+    expect(result).toMatchObject({ fromVersion: 19, toVersion: 20 });
+    expect(tab(google, 'Sales')?.rows).toEqual([[...header, 'shipping_name'], sale]);
+    expect(tab(google, META_TAB)?.rows[2]).toEqual(['schema_version', '20']);
   });
 });
 

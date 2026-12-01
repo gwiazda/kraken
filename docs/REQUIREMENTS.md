@@ -297,10 +297,10 @@ would need a large extra library, so Kraken reads the JSON files instead (same d
   Products: before other costs such as roasting energy or time; all amounts net of VAT); shipping is not counted. A sale saved
   before costs were saved (and the imported invoices) uses today's cost, shown with "≈". Shown on a sale's page (live,
   with an ⓘ), on the invoice check screen, in a "Zysk" column of the Sales list, on a client's page (per sale and in
-  the totals) and on the Pulpit (this month and last month, by the sale's date). Without the costs (they could not
+  the totals) and on the Pulpit (this month and last month, by the sale's date; at the bottom, owner 2026-12-01). Without the costs (they could not
   be read) the margin is not shown and saving keeps the saved costs.
-- **Shipping on the invoice** (owner, 2026-12-01: so the invoice never needs editing in Fakturownia; data version 19,
-  `shipping_net_pln` and `shipping_name` on Sales): under a sale's prices, "Dodatkowa pozycja na fakturze": a name,
+- **Shipping on the invoice** (owner, 2026-12-01: so the invoice never needs editing in Fakturownia; data versions 19
+  and 20, `shipping_net_pln` and `shipping_name` on Sales): under a sale's prices, "Dodatkowa pozycja na fakturze": a name,
   "Przesyłka" unless changed (owner: e.g. "Przesyłka kurier"; only a changed name is stored), and the gross the client
   pays. Invoices are worked out from net prices, so it is saved as the net to the grosz, and the form shows exactly
   what the invoice will have (15,00 zł → 12,20 zł net + 23 % = 15,01 zł gross). It goes on the invoice as one more
@@ -647,9 +647,9 @@ Drive until the owner deletes them. A brand-new sheet is created in one all-or-n
 migrations describe (a test checks it equals an updated old sheet).
 
 **[R] Tabs:** one tab per kind of record, with row 1 as column headers, each added by a migration when its feature
-is built. Today (data version 19): `_meta`, Lots, Roasts, Cost settings, Bag costs, Lot costs, Price list (no longer
+is built. Today (data version 20): `_meta`, Lots, Roasts, Cost settings, Bag costs, Lot costs, Price list (no longer
 read), Products, Discounts, Product beans, Clients, Sales, Sale lines, Special prices (section 5, version 12), Sale
-notes (follow-up notes on samples, section 4, version 13); version 14 adds the products' `status` column, version 15 the discounts' `from_kg`, version 16 a sale's `discount_percent` and its lines' `price_kind`, version 17 a sale's `fakturownia_id` and `fakturownia_url`, version 18 the Contacts tab (section 8), version 19 each sale line's `unit_cost_pln` and a sale's `shipping_net_pln`.
+notes (follow-up notes on samples, section 4, version 13); version 14 adds the products' `status` column, version 15 the discounts' `from_kg`, version 16 a sale's `discount_percent` and its lines' `price_kind`, version 17 a sale's `fakturownia_id` and `fakturownia_url`, version 18 the Contacts tab (section 8), version 19 each sale line's `unit_cost_pln` and a sale's `shipping_net_pln`, version 20 a sale's `shipping_name`.
 - **[P]** You can still open and read the sheet directly. Editing it by hand is possible, but the app is the preferred way.
 
 ---

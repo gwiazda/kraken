@@ -2765,7 +2765,9 @@ select.list-filter {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.25rem 1.25rem;
-  margin: 0.5rem 0 0.25rem;
+  margin: 1.25rem 0 0.25rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid #2a2a2a;
 }
 
 /* What a sale earned in the Sales list, its margin under it (owner, 2026-12-01: the list was too wide). */

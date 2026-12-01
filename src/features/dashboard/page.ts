@@ -276,9 +276,10 @@ export function showDashboardPage(root: HTMLElement, deps: DashboardPageDeps, no
           ...problems.map((t) => message(t, 'error')),
           ...(unreadable ? [message('Kraken nie umie odczytać niektórych wierszy sprzedaży lub klientów, więc pulpit może być niepełny: szczegóły w zakładkach Sprzedaż i Klienci.', 'error')] : []),
           ...k.problems.map((t) => message(t, 'error')),
-          earnedLine,
           contactBlock,
           payBlock,
+          // At the bottom (owner, 2026-12-01): who to contact comes first.
+          earnedLine,
         );
         note = undefined; // shown once
         undo = null;
