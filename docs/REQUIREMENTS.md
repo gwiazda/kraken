@@ -307,7 +307,8 @@ would need a large extra library, so Kraken reads the JSON files instead (same d
   line with that name, 1 szt., is in the sale's totals (and in "Do zapłaty"), but not in the earnings or margin; the
   totals and "Zysk" are below it, at the bottom. Fixed once the invoice is issued.
 - **Sales list** (owner, 2026-12-01: "the view is broken… do we need Ilość"): no "Ilość" column any more; "Zysk" shows
-  what was earned with the margin under it, so the row fits.
+  what was earned with the margin under it, so the row fits; "Produkty" lists one product under another. On the
+  Pulpit, "Zysk" is a block with its heading like the others, at the bottom.
 - **A client's sales** (owner, 2026-11-28: "when I open a client's details I would like to know how much I sold to
   them, the list of invoices"): the client's page (Clients → click the client) has a **Sprzedaż** section, read only:
   the totals ("3 sprzedaże · 4 kg · 324 zł netto · 398,52 zł brutto") and each sale, newest first, with its date,

@@ -35,6 +35,8 @@ export interface SaleRow {
   readonly who: string;
   /** "GWATEMALA 1 kg × 3, KENIA 250 g × 1 (free)" */
   readonly items: string;
+  /** The same, one product each, for the list (owner, 2026-12-01: "one under another"); empty without lines. */
+  readonly itemList: readonly string[];
   /** How many bags: "4 bags (1 free)", "1 bag". */
   readonly bags: string;
   /** When the invoice was issued (issued or paid); '' otherwise. */
@@ -76,9 +78,8 @@ export function saleRows(
     .filter((s) => matches(s, filter))
     .map((sale): SaleRow => {
       const own = linesOf(lines, sale.id);
-      const items = own
-        .map((l) => `${productName(l.productId) ?? '?'} ${l.grams === null ? '?' : formatBagSize(l.grams)} × ${l.bags ?? '?'}${l.free ? ' (gratis)' : ''}`)
-        .join(', ');
+      const itemList = own.map((l) => `${productName(l.productId) ?? '?'} ${l.grams === null ? '?' : formatBagSize(l.grams)} × ${l.bags ?? '?'}${l.free ? ' (gratis)' : ''}`);
+      const items = itemList.join(', ');
       const who = whoText(sale, clientName);
       const invoiceDate = sale.kind === 'sale' && (sale.status === 'issued' || sale.status === 'paid') ? sale.invoiceDate : '';
       return {
@@ -88,6 +89,7 @@ export function saleRows(
         kindLabel: sale.kind ? KIND_LABELS[sale.kind] : '?',
         who,
         items: items || '—',
+        itemList,
         bags: bagsText(own, sale.kind),
         invoiceDate: formatDate(invoiceDate),
         net: savedNet(sale, own),

@@ -2763,11 +2763,8 @@ select.list-filter {
 .dashboard-earned {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 0.25rem 1.25rem;
-  margin: 1.25rem 0 0.25rem;
-  padding-top: 0.75rem;
-  border-top: 1px solid #2a2a2a;
+  gap: 0.25rem 1.5rem;
+  margin: 0.25rem 0 0;
 }
 
 /* What a sale earned in the Sales list, its margin under it (owner, 2026-12-01: the list was too wide). */
@@ -2813,4 +2810,10 @@ select.list-filter {
 
 #sale-shipping {
   width: 8rem;
+}
+
+/* The Sales list: one product under another (owner, 2026-12-01). */
+.c-items .item-line {
+  display: block;
+  white-space: nowrap;
 }

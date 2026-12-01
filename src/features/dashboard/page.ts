@@ -256,14 +256,23 @@ export function showDashboardPage(root: HTMLElement, deps: DashboardPageDeps, no
         );
 
         // This month's and last month's earnings (owner, 2026-12-01), one short line.
+        // A block like the others (owner, 2026-12-01: "the same colour as the other headers").
         const earnedLine = el(
-          'p',
-          { class: 'dashboard-earned' },
-          el('strong', {}, 'Zysk '),
-          ...(costed.problem
-            ? [el('span', { class: 'muted' }, 'nie da się policzyć (koszty torebek się nie wczytały)')]
-            : monthEarnings(s.sales, s.lines, costed.costOf, today).map((t) => el('span', {}, t))),
-          infoTip('Zysk ze sprzedaży w danym miesiącu (według daty sprzedaży): cena netto minus koszt torebek, także gratisów (kawa z ubytkiem przy paleniu i opakowanie, jak w zakładce Produkty). Przesyłka się nie liczy. Marża: jaka część ceny netto zostaje. „≈”: wśród nich są sprzedaże sprzed zapisywania kosztów, liczone dzisiejszym kosztem.'),
+          'section',
+          { class: 'form-section dashboard-block' },
+          el(
+            'h3',
+            {},
+            'Zysk ',
+            infoTip('Zysk ze sprzedaży w danym miesiącu (według daty sprzedaży): cena netto minus koszt torebek, także gratisów (kawa z ubytkiem przy paleniu i opakowanie, jak w zakładce Produkty). Przesyłka się nie liczy. Marża (brutto, jak w Produktach): jaka część ceny netto zostaje. „≈”: wśród nich są sprzedaże sprzed zapisywania kosztów, liczone dzisiejszym kosztem.'),
+          ),
+          el(
+            'p',
+            { class: 'dashboard-earned' },
+            ...(costed.problem
+              ? [el('span', { class: 'muted' }, 'nie da się policzyć (koszty torebek się nie wczytały)')]
+              : monthEarnings(s.sales, s.lines, costed.costOf, today).map((t) => el('strong', {}, t))),
+          ),
         );
 
         const undoSlot = el('span', {});

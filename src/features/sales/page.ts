@@ -401,7 +401,8 @@ export function showSalesPage(root: HTMLElement, deps: SalesPageDeps, note?: str
             r.who || el('span', { class: 'muted' }, '—'),
             ...(sale.kind === 'sample' && newestNotes.has(sale.id) ? [el('span', { class: 'last-note' }, newestNotes.get(sale.id) ?? '')] : []),
           ),
-          el('td', { class: 'c-items' }, r.items),
+          // One product under another (owner, 2026-12-01).
+          el('td', { class: 'c-items' }, ...(r.itemList.length > 0 ? r.itemList.map((t) => el('span', { class: 'item-line' }, t)) : [r.items])),
           el('td', { class: `num nowrap c-net${r.net ? '' : ' c-empty'}` }, r.net || el('span', { class: 'muted' }, '—')),
           // What the sale earned and its margin (owner, 2026-12-01); "≈": today's costs (saved before costs were saved).
           (() => {

@@ -30,6 +30,12 @@ describe('saleRows', () => {
     ]);
   });
 
+  it('lists the products one by one too, for the list', () => {
+    const { rows } = saleRows(sales, lines, 'all', (id) => clients[id], (id) => products[id]);
+    expect(rows.find((r) => r.sale.id === 'S2')?.itemList).toEqual(['GWATEMALA 1 kg × 3', 'KENIA 250 g × 1 (gratis)']);
+    expect(rows.find((r) => r.sale.id === 'S3')?.itemList).toEqual([]);
+  });
+
   it('filters, and counts each filter without deleted entries', () => {
     const { rows, counts } = saleRows(sales, lines, 'to_issue', (id) => clients[id], (id) => products[id]);
     expect(rows.map((r) => r.sale.id)).toEqual(['S2']);
