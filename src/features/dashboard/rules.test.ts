@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { addDays } from '../../core/dates';
 import { formatPln } from '../../core/numbers';
 import { lineFromFields, saleFromFields } from '../sales';
-import { contactsToMake, unpaidInvoices } from './rules';
+import { contactsToMake, monthEarnings, unpaidInvoices } from './rules';
 
 const TODAY = '2026-11-29';
 let row = 1;
@@ -161,5 +161,21 @@ describe('unpaidInvoices', () => {
 
   it('is empty when everything is paid', () => {
     expect(unpaidInvoices([sale({})], [], () => 'x', 230, TODAY)).toEqual({ rows: [], summary: '' });
+  });
+});
+
+describe('monthEarnings (owner, 2026-12-01)', () => {
+  const costOf = () => 5000; // 50 zł a bag, made up
+  it("this month's and last month's earnings and margin, by the sale's date", () => {
+    const sales = [sale({ date: '2026-11-03' }), sale({ date: '2026-11-20' }), sale({ date: '2026-10-31' }), sale({ date: '2026-11-25', kind: 'sample', invoice_status: '' })];
+    const lines = sales.map((s) => line(s.id, { unit_cost_pln: '40' })); // 2 bags × 100 zł, cost 2 × 40 zł: 120 zł, 60 %
+    expect(monthEarnings(sales, lines, costOf, TODAY).map((t) => t.replace(/\s/g, ' '))).toEqual(['listopad: 240,00 zł · 60 %', 'październik: 120,00 zł · 60 %']);
+  });
+
+  it('says when a month had no sales, uses ≈ for today\'s costs, and counts what is left out', () => {
+    const sales = [sale({ date: '2026-11-03' }), sale({ date: '2026-11-04' })];
+    const lines = [line(sales[0]!.id), line(sales[1]!.id, { unit_price_net_pln: '' })]; // the first without a saved cost, the second unpriced
+    expect(monthEarnings(sales, lines, costOf, TODAY).map((t) => t.replace(/\s/g, ' '))).toEqual(['listopad: ≈ 100,00 zł · 50 % (bez 1 sprzedaży)', 'październik: brak sprzedaży']);
+    expect(monthEarnings([], [], costOf, '2027-01-15')).toEqual(['styczeń: brak sprzedaży', 'grudzień: brak sprzedaży']);
   });
 });

@@ -2313,7 +2313,8 @@ select.list-filter {
       'date kind'
       'who who'
       'items items'
-      'bags net'
+      'net net'
+      'earned earned'
       'status actions'
       'issued issued';
     gap: 0.25rem 0.75rem;
@@ -2362,16 +2363,26 @@ select.list-filter {
     grid-area: items;
   }
 
-  .sales-table .c-bags {
-    grid-area: bags;
+
+  /* A sale's saved net total (owner, 2026-11-27), and what it earned next to it (2026-12-01). */
+  .sales-table .c-net {
+    grid-area: net;
+    font-weight: 600;
+  }
+
+  /* What the sale earned and its margin (owner, 2026-12-01). */
+  .sales-table .c-earned {
+    grid-area: earned;
     color: var(--grey);
   }
 
-  /* A sale's saved net total, next to how many bags (owner, 2026-11-27). */
-  .sales-table .c-net {
-    grid-area: net;
-    justify-self: end;
-    font-weight: 600;
+  .sales-table .c-earned::before {
+    content: attr(data-label) ': ';
+  }
+
+  .sales-table .c-earned .earned-margin {
+    display: inline;
+    margin-left: 0.4rem;
   }
 
   .sales-table .c-status {
@@ -2746,4 +2757,63 @@ select.list-filter {
 .contact-hidden ul {
   margin: 0.4rem 0 0;
   padding-left: 1.2rem;
+}
+
+/* This month's and last month's earnings on the Pulpit (owner, 2026-12-01). */
+.dashboard-earned {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+  margin: 0.25rem 0 0;
+}
+
+/* What a sale earned in the Sales list, its margin under it (owner, 2026-12-01: the list was too wide). */
+.c-earned .earned-margin {
+  display: block;
+  font-size: 0.85em;
+  color: var(--grey);
+}
+
+/* One more line on the invoice (owner, 2026-12-01: e.g. shipping): its name and gross amount, under the prices. */
+.shipping-row {
+  margin: 0.75rem 0 0.25rem;
+}
+
+.shipping-label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 0.3rem;
+}
+
+.shipping-inputs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.shipping-inputs input {
+  font: inherit;
+  padding: 0.45rem 0.6rem;
+  background: #111;
+  color: var(--white);
+  border: 1px solid #444;
+  border-radius: 4px;
+  color-scheme: dark;
+}
+
+#sale-shipping-name {
+  flex: 1 1 14rem;
+  max-width: 22rem;
+  min-width: 0;
+}
+
+#sale-shipping {
+  width: 8rem;
+}
+
+/* The Sales list: one product under another (owner, 2026-12-01). */
+.c-items .item-line {
+  display: block;
+  white-space: nowrap;
 }

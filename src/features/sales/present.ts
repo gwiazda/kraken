@@ -9,6 +9,7 @@ import { formatDate, localDate } from '../../core/dates';
 import { count } from '../../core/polish';
 import { DATE_LABELS, KIND_LABELS, STATUS_LABELS, bagCount, isDeleted, linesOf, sortSales, type InvoiceStatus, type Sale, type SaleKind, type SaleLine } from './model';
 import type { LineToPrice, SalePricing } from './pricing';
+import { addEarnings, earningsText, saleEarnings, type CostOf, type Earnings } from './margin';
 
 export type SalesFilter = 'all' | InvoiceStatus | 'sample' | 'own_use';
 
@@ -34,6 +35,8 @@ export interface SaleRow {
   readonly who: string;
   /** "GWATEMALA 1 kg × 3, KENIA 250 g × 1 (free)" */
   readonly items: string;
+  /** The same, one product each, for the list (owner, 2026-12-01: "one under another"); empty without lines. */
+  readonly itemList: readonly string[];
   /** How many bags: "4 bags (1 free)", "1 bag". */
   readonly bags: string;
   /** When the invoice was issued (issued or paid); '' otherwise. */
@@ -75,9 +78,8 @@ export function saleRows(
     .filter((s) => matches(s, filter))
     .map((sale): SaleRow => {
       const own = linesOf(lines, sale.id);
-      const items = own
-        .map((l) => `${productName(l.productId) ?? '?'} ${l.grams === null ? '?' : formatBagSize(l.grams)} × ${l.bags ?? '?'}${l.free ? ' (gratis)' : ''}`)
-        .join(', ');
+      const itemList = own.map((l) => `${productName(l.productId) ?? '?'} ${l.grams === null ? '?' : formatBagSize(l.grams)} × ${l.bags ?? '?'}${l.free ? ' (gratis)' : ''}`);
+      const items = itemList.join(', ');
       const who = whoText(sale, clientName);
       const invoiceDate = sale.kind === 'sale' && (sale.status === 'issued' || sale.status === 'paid') ? sale.invoiceDate : '';
       return {
@@ -87,6 +89,7 @@ export function saleRows(
         kindLabel: sale.kind ? KIND_LABELS[sale.kind] : '?',
         who,
         items: items || '—',
+        itemList,
         bags: bagsText(own, sale.kind),
         invoiceDate: formatDate(invoiceDate),
         net: savedNet(sale, own),
@@ -152,15 +155,17 @@ export function saleFacts(sale: Sale): Fact[] {
 
 /**
  * A sale's saved totals in grosze (owner, 2026-11-27): net, and gross (each line's gross to the grosz, added up as on
- * the invoice). Free bags are not counted. Null for a sample or own use, and for a sale with a line (not free) that has
+ * the invoice), shipping included (owner, 2026-12-01: it is on the invoice). Free bags are not counted. Null for a sample or own use, and for a sale with a line (not free) that has
  * no saved price (e.g. saved before prices existed: open it and save it again).
  */
 export function savedTotals(
-  sale: Pick<Sale, 'kind'>,
+  sale: Pick<Sale, 'kind'> & Partial<Pick<Sale, 'shippingNetGrosze'>>,
   lines: readonly Pick<SaleLine, 'free' | 'bags' | 'unitNetGrosze'>[],
   vatTenths: number,
 ): { net: number; gross: number } | null {
-  if (sale.kind !== 'sale' || lines.length === 0) return null;
+  const shipping = sale.shippingNetGrosze ?? null;
+  // A sale without lines has nothing to price, unless it still has its extra line (shipping).
+  if (sale.kind !== 'sale' || (lines.length === 0 && shipping === null)) return null;
   let net = 0;
   let gross = 0;
   for (const l of lines) {
@@ -169,11 +174,15 @@ export function savedTotals(
     net += l.unitNetGrosze * l.bags;
     gross += lineGross(l.unitNetGrosze * l.bags, vatTenths);
   }
+  if (shipping !== null) {
+    net += shipping;
+    gross += lineGross(shipping, vatTenths);
+  }
   return { net, gross };
 }
 
 /** A sale's saved net total, "1 472 zł"; '' when savedTotals has none. */
-export function savedNet(sale: Pick<Sale, 'kind'>, lines: readonly Pick<SaleLine, 'free' | 'bags' | 'unitNetGrosze'>[]): string {
+export function savedNet(sale: Pick<Sale, 'kind'> & Partial<Pick<Sale, 'shippingNetGrosze'>>, lines: readonly Pick<SaleLine, 'free' | 'bags' | 'unitNetGrosze'>[]): string {
   const totals = savedTotals(sale, lines, 0);
   return totals ? formatWholePln(totals.net) : '';
 }
@@ -190,6 +199,8 @@ export interface ClientSaleRow {
   /** "1 472 zł" / "1 810,56 zł"; '' when the sale is not fully priced. */
   readonly net: string;
   readonly gross: string;
+  /** What it earned and its margin, "70,32 zł · 43 %" ("≈ " with today's costs); '' when it cannot be worked out. */
+  readonly earned: string;
 }
 
 /**
@@ -202,8 +213,10 @@ export function clientSales(
   lines: readonly SaleLine[],
   clientId: string,
   vatTenths: number,
+  costOf: CostOf = () => undefined,
 ): { rows: ClientSaleRow[]; summary: string; incomplete: number } {
   const own = sortSales(sales.filter((s) => !isDeleted(s) && s.kind === 'sale' && s.clientId === clientId));
+  const earnings: Earnings[] = [];
   let grams = 0;
   let net = 0;
   let gross = 0;
@@ -214,11 +227,13 @@ export function clientSales(
     const saleGrams = paid.every((l) => l.grams !== null && l.bags !== null) ? paid.reduce((sum, l) => sum + (l.grams ?? 0) * (l.bags ?? 0), 0) : null;
     grams += saleGrams ?? 0;
     // A sale without lines (all removed) sold nothing; savedTotals has no total for it, as it has nothing to price.
-    const totals = saleLines.length === 0 ? { net: 0, gross: 0 } : savedTotals(sale, saleLines, vatTenths);
+    const totals = savedTotals(sale, saleLines, vatTenths) ?? (saleLines.length === 0 ? { net: 0, gross: 0 } : null);
     net += totals?.net ?? 0;
     gross += totals?.gross ?? 0;
     if (!totals || saleGrams === null) incomplete += 1;
     const issued = sale.status === 'issued' || sale.status === 'paid';
+    const earned = saleEarnings(sale, saleLines, costOf);
+    if (earned) earnings.push(earned);
     return {
       sale,
       date: formatDate(sale.date),
@@ -227,9 +242,14 @@ export function clientSales(
       kg: saleGrams === null ? '' : formatKg(saleGrams),
       net: totals ? formatWholePln(totals.net) : '',
       gross: totals ? formatPln(totals.gross) : '',
+      earned: earningsText(earned),
     };
   });
-  const summary = `${count(own.length, 'sprzedaż', 'sprzedaże', 'sprzedaży')} · ${formatKg(grams)} · ${formatWholePln(net)} netto · ${formatPln(gross)} brutto`;
+  // Earnings (owner, 2026-12-01): of the sales it can be worked out for; how many are left out, if any.
+  const all = addEarnings(earnings);
+  const missing = own.length - earnings.length;
+  const earnedText = all ? ` · marża brutto ${earningsText(all)}${missing > 0 ? ` (bez ${count(missing, 'sprzedaży', 'sprzedaży', 'sprzedaży')})` : ''}` : '';
+  const summary = `${count(own.length, 'sprzedaż', 'sprzedaże', 'sprzedaży')} · ${formatKg(grams)} · ${formatWholePln(net)} netto · ${formatPln(gross)} brutto${earnedText}`;
   return { rows, summary, incomplete };
 }
 
@@ -258,6 +278,7 @@ export function priceView(
   productName: (id: string) => string | undefined,
   discountName: (tenths: number) => string,
   vatTenths: number,
+  shippingNet: number | null = null,
 ): { rows: PriceRow[]; summary: string; total: string; totalGross: string } {
   const gross = (net: number) => formatPln(lineGross(net, vatTenths));
   const rows = lines.map((line, i): PriceRow => {
@@ -275,8 +296,9 @@ export function priceView(
   return {
     rows,
     summary: `${formatKg(pricing.weightGrams)} kawy na fakturze (bez gratisów) · ${discount}`,
-    total: formatWholePln(pricing.totalNet),
+    // The invoice's totals: shipping included (owner, 2026-12-01), it is one more line on the invoice.
+    total: formatWholePln(pricing.totalNet + (shippingNet ?? 0)),
     // Line by line, each line's gross to the grosz, as the invoice adds them up (src/features/sales/invoice.ts).
-    totalGross: formatPln(pricing.lines.reduce((sum, p) => sum + ('totalNet' in p ? lineGross(p.totalNet, vatTenths) : 0), 0)),
+    totalGross: formatPln(pricing.lines.reduce((sum, p) => sum + ('totalNet' in p ? lineGross(p.totalNet, vatTenths) : 0), 0) + (shippingNet === null ? 0 : lineGross(shippingNet, vatTenths))),
   };
 }

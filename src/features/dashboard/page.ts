@@ -10,13 +10,13 @@ import { googleErrorNodes, type ErrorDeps } from '../../ui/googleErrors';
 import { isClientDeleted, type ClientsRepository } from '../clients';
 import { DEFAULT_SETTINGS, readSettings, type CostsRepository } from '../costs';
 import type { ProductsRepository } from '../products';
-import { paidNote, readBackPaid, type SalesRepository } from '../sales';
+import { loadCostOf, paidNote, readBackPaid, readOnce, type CostSources, type SalesRepository } from '../sales';
 import type { Fakturownia } from '../../core/fakturownia';
 import { CONTACT_NOTE_MAX, SNOOZE_DAYS, contactFields, contactStates, type ContactKind, type ContactLog } from './modelContacts';
 import type { ContactsRepository } from './repo';
-import { FIRST_ORDER_FROM_DAYS, PAYMENT_DAYS, QUIET_DAYS, SAMPLE_FROM_DAYS, contactsToMake, dni, unpaidInvoices, type ContactRow } from './rules';
+import { FIRST_ORDER_FROM_DAYS, PAYMENT_DAYS, QUIET_DAYS, SAMPLE_FROM_DAYS, contactsToMake, dni, monthEarnings, unpaidInvoices, type ContactRow } from './rules';
 
-export interface DashboardPageDeps extends ErrorDeps {
+export interface DashboardPageDeps extends ErrorDeps, CostSources {
   sales: SalesRepository;
   clients: ClientsRepository;
   products: ProductsRepository;
@@ -100,8 +100,9 @@ export function showDashboardPage(root: HTMLElement, deps: DashboardPageDeps, no
   function load(fromClick = false): void {
     render(el('h2', {}, 'Pulpit'), el('p', {}, busy('Wczytuję…')));
     // Only VAT comes from Packaging & discounts: if it cannot be read, the Pulpit still shows (gross at the default).
+    const src = readOnce(deps); // Products and Packaging & discounts read once for the page and the costs
     const vat = () =>
-      deps.costs.load().then(
+      src.costs.load().then(
         (costs) => {
           const read = readSettings(costs.settings);
           return { vatTenths: read.settings.vatTenths, problems: read.problems };
@@ -117,9 +118,9 @@ export function showDashboardPage(root: HTMLElement, deps: DashboardPageDeps, no
         if (deps.isSignedOut(error) || deps.isIgnorable(error)) throw error;
         return { contacts: [], problems: [`Nie udało się wczytać zakładki „Contacts” (${deps.describeError(error)}), więc nie widać, z kim już był kontakt ani kogo odłożono.`] };
       });
-    const all = () => Promise.all([deps.sales.load(), deps.clients.load(), deps.products.load(), vat(), contactLog()]);
+    const all = () => Promise.all([deps.sales.load(), deps.clients.load(), src.products.load(), vat(), contactLog(), loadCostOf(src)]);
     (fromClick ? deps.withGoogle(all) : all())
-      .then(([s, c, p, { vatTenths, problems }, k]) => {
+      .then(([s, c, p, { vatTenths, problems }, k, costed]) => {
         if (!root.isConnected) return;
         const today = localDate(deps.now());
         const clients = c.clients.map((x) => ({ id: x.id, name: x.name, deleted: isClientDeleted(x) }));
@@ -255,6 +256,26 @@ export function showDashboardPage(root: HTMLElement, deps: DashboardPageDeps, no
               ),
         );
 
+        // This month's and last month's earnings (owner, 2026-12-01), one short line.
+        // A block like the others (owner, 2026-12-01: "the same colour as the other headers").
+        const earnedLine = el(
+          'section',
+          { class: 'form-section dashboard-block' },
+          el(
+            'h3',
+            {},
+            'Marża brutto ',
+            infoTip('Marża brutto ze sprzedaży w danym miesiącu (według daty sprzedaży), jak w zakładce Produkty: cena netto minus koszt torebek (kawa z ubytkiem przy paleniu i opakowanie), także gratisów, w złotych, i jaka to część ceny netto (%). Przed innymi kosztami, np. energii czy czasu. Przesyłka się nie liczy. „≈”: wśród nich są sprzedaże sprzed zapisywania kosztów, liczone dzisiejszym kosztem.'),
+          ),
+          el(
+            'p',
+            { class: 'dashboard-earned' },
+            ...(costed.problem
+              ? [el('span', { class: 'muted' }, 'nie da się policzyć (koszty torebek się nie wczytały)')]
+              : monthEarnings(s.sales, s.lines, costed.costOf, today).map((t) => el('strong', {}, t))),
+          ),
+        );
+
         const undoSlot = el('span', {});
         const undone = undo;
         if (undone) undoSlot.append(button('Cofnij', () => removeAll(undone.contacts, undoSlot), 'link'));
@@ -267,6 +288,8 @@ export function showDashboardPage(root: HTMLElement, deps: DashboardPageDeps, no
           ...k.problems.map((t) => message(t, 'error')),
           contactBlock,
           payBlock,
+          // At the bottom (owner, 2026-12-01): who to contact comes first.
+          earnedLine,
         );
         note = undefined; // shown once
         undo = null;

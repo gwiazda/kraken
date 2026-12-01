@@ -289,6 +289,26 @@ would need a large extra library, so Kraken reads the JSON files instead (same d
   2026-11-28: only there, not in the list; read from Fakturownia each visit, not stored), and says when Fakturownia no
   longer has it ("nie ma jej w Fakturowni", e.g. deleted there), leaving the owner to set the sale back to "Faktura do
   wystawienia" or delete it.
+- **Margin on each invoice** (labelled "Marża brutto" everywhere, owner 2026-12-01: zł and %; owner, 2026-12-01: "how much margin we have on it and how much złoty we earned"; data
+  version 19, `unit_cost_pln` on Sale lines): each line's cost of one bag (Products' cost: beans with the roast loss,
+  and packaging) is worked out and saved with the sale, like the prices, and kept once the invoice is issued (a later,
+  pricier delivery never changes an invoice already made). Earned = net price − cost of every bag, free bags included
+  (they cost coffee and earn nothing); margin = earned ÷ net, whole percent (the gross margin, "marża brutto", as in
+  Products: before other costs such as roasting energy or time; all amounts net of VAT); shipping is not counted. A sale saved
+  before costs were saved (and the imported invoices) uses today's cost, shown with "≈". Shown on a sale's page (live,
+  with an ⓘ), on the invoice check screen, in a "Marża brutto" column of the Sales list, on a client's page (per sale and in
+  the totals) and on the Pulpit (this month and last month, by the sale's date; at the bottom, owner 2026-12-01). Without the costs (they could not
+  be read) the margin is not shown and saving keeps the saved costs.
+- **Shipping on the invoice** (owner, 2026-12-01: so the invoice never needs editing in Fakturownia; data versions 19
+  and 20, `shipping_net_pln` and `shipping_name` on Sales): under a sale's prices, "Dodatkowa pozycja na fakturze": a name,
+  "Przesyłka" unless changed (owner: e.g. "Przesyłka kurier"; only a changed name is stored), and the gross the client
+  pays. Invoices are worked out from net prices, so it is saved as the net to the grosz, and the form shows exactly
+  what the invoice will have (15,00 zł → 12,20 zł net + 23 % = 15,01 zł gross). It goes on the invoice as one more
+  line with that name, 1 szt., is in the sale's totals (and in "Do zapłaty"), but not in the earnings or margin; the
+  totals and "Zysk" are below it, at the bottom. Fixed once the invoice is issued.
+- **Sales list** (owner, 2026-12-01: "the view is broken… do we need Ilość"): no "Ilość" column any more; "Zysk" shows
+  ("Marża brutto") the złoty with the percent under it, so the row fits; "Produkty" lists one product under another. On the
+  Pulpit, "Marża brutto" is a block with its heading like the others, at the bottom.
 - **A client's sales** (owner, 2026-11-28: "when I open a client's details I would like to know how much I sold to
   them, the list of invoices"): the client's page (Clients → click the client) has a **Sprzedaż** section, read only:
   the totals ("3 sprzedaże · 4 kg · 324 zł netto · 398,52 zł brutto") and each sale, newest first, with its date,
@@ -628,9 +648,9 @@ Drive until the owner deletes them. A brand-new sheet is created in one all-or-n
 migrations describe (a test checks it equals an updated old sheet).
 
 **[R] Tabs:** one tab per kind of record, with row 1 as column headers, each added by a migration when its feature
-is built. Today (data version 18): `_meta`, Lots, Roasts, Cost settings, Bag costs, Lot costs, Price list (no longer
+is built. Today (data version 20): `_meta`, Lots, Roasts, Cost settings, Bag costs, Lot costs, Price list (no longer
 read), Products, Discounts, Product beans, Clients, Sales, Sale lines, Special prices (section 5, version 12), Sale
-notes (follow-up notes on samples, section 4, version 13); version 14 adds the products' `status` column, version 15 the discounts' `from_kg`, version 16 a sale's `discount_percent` and its lines' `price_kind`, version 17 a sale's `fakturownia_id` and `fakturownia_url`, version 18 the Contacts tab (section 8).
+notes (follow-up notes on samples, section 4, version 13); version 14 adds the products' `status` column, version 15 the discounts' `from_kg`, version 16 a sale's `discount_percent` and its lines' `price_kind`, version 17 a sale's `fakturownia_id` and `fakturownia_url`, version 18 the Contacts tab (section 8), version 19 each sale line's `unit_cost_pln` and a sale's `shipping_net_pln`, version 20 a sale's `shipping_name`.
 - **[P]** You can still open and read the sheet directly. Editing it by hand is possible, but the app is the preferred way.
 
 ---

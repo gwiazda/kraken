@@ -502,6 +502,8 @@ function showSales(info: SpreadsheetInfo, fromClick = false, move: HistoryMove =
       products: sheetProductsRepository(client, info.id),
       prices: sheetSpecialPricesRepository(client, info.id),
       costs: sheetCostsRepository(client, info.id),
+      lots: sheetLotsRepository(client, info.id),
+      roasts: sheetRoastsRepository(client, info.id),
       fakturownia: fakturowniaClient(client),
       formOpened: () => record('sale-form', currentScreen === 'sale-form' ? 'replace' : 'push'),
       formClosed: () => {
@@ -526,6 +528,8 @@ function showDashboard(info: SpreadsheetInfo, fromClick = false, move: HistoryMo
       products: sheetProductsRepository(client, info.id),
       costs: sheetCostsRepository(client, info.id),
       contacts: sheetContactsRepository(client, info.id),
+      lots: sheetLotsRepository(client, info.id),
+      roasts: sheetRoastsRepository(client, info.id),
       fakturownia: fakturowniaClient(client),
     },
     note,
@@ -547,7 +551,15 @@ function showClients(info: SpreadsheetInfo, fromClick = false, move: HistoryMove
       lots: sheetLotsRepository(client, info.id),
       roasts: sheetRoastsRepository(client, info.id),
       salesSection: (c, errorNodes) =>
-        clientSalesSection(c, { ...googleDeps(), repo: sheetSalesRepository(client, info.id), costs: sheetCostsRepository(client, info.id), errorNodes }),
+        clientSalesSection(c, {
+          ...googleDeps(),
+          repo: sheetSalesRepository(client, info.id),
+          costs: sheetCostsRepository(client, info.id),
+          products: sheetProductsRepository(client, info.id),
+          lots: sheetLotsRepository(client, info.id),
+          roasts: sheetRoastsRepository(client, info.id),
+          errorNodes,
+        }),
       formOpened: () => record('client-form', currentScreen === 'client-form' ? 'replace' : 'push'),
       formClosed: () => {
         currentScreen = 'clients';

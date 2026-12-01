@@ -9,7 +9,7 @@ import { addDays, daysBetween, formatDate, isValidDate } from '../../core/dates'
 import { formatPln } from '../../core/numbers';
 import { count } from '../../core/polish';
 import { formatBagSize } from '../../domain/bagSizes';
-import { isSaleDeleted, linesOf, savedTotals, type Sale, type SaleLine } from '../sales';
+import { addEarnings, earningsText, isSaleDeleted, linesOf, saleEarnings, savedTotals, type CostOf, type Sale, type SaleLine } from '../sales';
 import { contactKey, type ContactLog, type ContactState } from './modelContacts';
 
 /** No order for this many days: worth a call (a client with fewer than 3 orders). */
@@ -205,4 +205,30 @@ export function unpaidInvoices(
       ? ''
       : `${count(rows.length, 'faktura', 'faktury', 'faktur')} · ${formatPln(gross)} brutto${unpriced > 0 ? ` (${count(unpriced, 'faktura', 'faktury', 'faktur')} bez zapisanych cen poza kwotą)` : ''}${overdue > 0 ? ` · ${overdue} po terminie` : ''}`;
   return { rows, summary };
+}
+
+const MONTHS = ['styczeń', 'luty', 'marzec', 'kwiecień', 'maj', 'czerwiec', 'lipiec', 'sierpień', 'wrzesień', 'październik', 'listopad', 'grudzień'];
+
+/** The month before a YYYY-MM-DD date's month, as "YYYY-MM". */
+const monthBefore = (date: string) => {
+  const [y, m] = date.split('-').map(Number);
+  return (m ?? 1) === 1 ? `${(y ?? 0) - 1}-12` : `${y}-${String((m ?? 1) - 1).padStart(2, '0')}`;
+};
+
+/**
+ * What this month's and last month's sales earned (owner, 2026-12-01: on the Pulpit, e.g. "listopad: 3 210 zł ·
+ * 48 %"), by the sale's date: "grudzień: 70,32 zł · 43 %" ("≈" when today's costs were used), "grudzień: brak
+ * sprzedaży" when there was none, and how many sales are left out because their earnings cannot be worked out.
+ */
+export function monthEarnings(sales: readonly Sale[], lines: readonly SaleLine[], costOf: CostOf, today: string): string[] {
+  return [today.slice(0, 7), monthBefore(today)].map((month) => {
+    const inMonth = sales.filter((s) => !isSaleDeleted(s) && s.kind === 'sale' && s.date.startsWith(`${month}-`));
+    const name = MONTHS[Number(month.slice(5, 7)) - 1] ?? month;
+    if (inMonth.length === 0) return `${name}: brak sprzedaży`;
+    const earnings = inMonth.flatMap((s) => saleEarnings(s, linesOf(lines, s.id), costOf) ?? []);
+    const all = addEarnings(earnings);
+    const missing = inMonth.length - earnings.length;
+    const left = missing > 0 ? ` (bez ${count(missing, 'sprzedaży', 'sprzedaży', 'sprzedaży')})` : '';
+    return all ? `${name}: ${earningsText(all)}${left}` : `${name}: nie da się policzyć${left}`;
+  });
 }
