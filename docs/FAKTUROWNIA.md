@@ -146,8 +146,9 @@ only that workflow uses it, the app does not (owner informed 2026-11-28). Its ad
    this (to check).
 5. Add the worker's address to Kraken (`src/config.ts`) and to its Content Security Policy (`connect-src` in
    `index.html`).
-6. When the Fakturownia work is finished, remove `http://localhost:5173` from `ALLOWED_ORIGINS` in the middleman
-   (owner, 2026-11-28: only the published Kraken may call it).
+6. `http://localhost:5173` stays in `ALLOWED_ORIGINS` (owner, 2026-12-01, changing the plan of 2026-11-28): the
+   allowed addresses only stop other websites in a browser; the real lock is the Google sign-in check (Kraken's
+   client ID, the owners' e-mails), and keeping localhost lets Kraken be tested against Fakturownia locally.
 
 ## In Kraken (built 2026-11-28)
 
