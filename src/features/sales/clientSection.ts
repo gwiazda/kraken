@@ -66,7 +66,7 @@ export function clientSalesSection(client: { id: string; name: string }, deps: C
               el(
                 'table',
                 { class: 'data-table' },
-                el('thead', {}, el('tr', {}, ...['Data', 'Faktura', 'Stan', 'Kawa', 'Netto', 'Brutto', 'Zysk'].map((h, i) => el('th', { scope: 'col', ...(i >= 3 ? { class: 'num' } : {}) }, h)))),
+                el('thead', {}, el('tr', {}, ...['Data', 'Faktura', 'Stan', 'Kawa', 'Netto', 'Brutto', 'Marża brutto'].map((h, i) => el('th', { scope: 'col', ...(i >= 3 ? { class: 'num' } : {}) }, h)))),
                 el(
                   'tbody',
                   {},

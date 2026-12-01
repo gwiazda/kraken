@@ -263,8 +263,8 @@ export function showDashboardPage(root: HTMLElement, deps: DashboardPageDeps, no
           el(
             'h3',
             {},
-            'Zysk ',
-            infoTip('Zysk ze sprzedaży w danym miesiącu (według daty sprzedaży): cena netto minus koszt torebek, także gratisów (kawa z ubytkiem przy paleniu i opakowanie, jak w zakładce Produkty). Przesyłka się nie liczy. Marża (brutto, jak w Produktach): jaka część ceny netto zostaje. „≈”: wśród nich są sprzedaże sprzed zapisywania kosztów, liczone dzisiejszym kosztem.'),
+            'Marża brutto ',
+            infoTip('Marża brutto ze sprzedaży w danym miesiącu (według daty sprzedaży), jak w zakładce Produkty: cena netto minus koszt torebek (kawa z ubytkiem przy paleniu i opakowanie), także gratisów, w złotych, i jaka to część ceny netto (%). Przed innymi kosztami, np. energii czy czasu. Przesyłka się nie liczy. „≈”: wśród nich są sprzedaże sprzed zapisywania kosztów, liczone dzisiejszym kosztem.'),
           ),
           el(
             'p',

@@ -411,7 +411,7 @@ export function showSalesPage(root: HTMLElement, deps: SalesPageDeps, note?: str
             const [earned, margin] = e ? earningsText(e).split(' · ') : ['', ''];
             return el(
               'td',
-              { class: `num nowrap c-earned${e ? '' : ' c-empty'}`, 'data-label': 'Zysk' },
+              { class: `num nowrap c-earned${e ? '' : ' c-empty'}`, 'data-label': 'Marża brutto' },
               ...(e ? [earned ?? '', ...(margin ? [el('span', { class: 'earned-margin' }, margin)] : [])] : [el('span', { class: 'muted' }, '—')]),
             );
           })(),
@@ -458,7 +458,7 @@ export function showSalesPage(root: HTMLElement, deps: SalesPageDeps, note?: str
             el(
               'table',
               { class: 'data-table sales-table' },
-              el('thead', {}, el('tr', {}, ...['Data', 'Rodzaj', 'Klient / miejsce', 'Produkty', 'Netto', 'Zysk', 'Faktura', 'Wystawiona', ''].map((h) => el('th', { scope: 'col' }, h)))),
+              el('thead', {}, el('tr', {}, ...['Data', 'Rodzaj', 'Klient / miejsce', 'Produkty', 'Netto', 'Marża brutto', 'Faktura', 'Wystawiona', ''].map((h) => el('th', { scope: 'col' }, h)))),
               el('tbody', {}, ...rows.flatMap(row)),
             ),
           ),
@@ -528,13 +528,13 @@ export function showSalesPage(root: HTMLElement, deps: SalesPageDeps, note?: str
     const renderShippingHint = () => {
       const s = shippingFromGross(form.shipping, vatTenths);
       const name = form.shippingName.trim() || 'Przesyłka';
-      const onInvoice = s ? `Na fakturze: „${name}” ${formatPln(s.net)} netto + VAT ${formatPercent(vatTenths)} = ${formatPln(s.gross)} brutto. Nie liczy się do zysku.` : '';
+      const onInvoice = s ? `Na fakturze: „${name}” ${formatPln(s.net)} netto + VAT ${formatPercent(vatTenths)} = ${formatPln(s.gross)} brutto. Nie liczy się do marży.` : '';
       shippingHint.textContent = issuedSale
         ? `Faktura jest już wystawiona, więc tej pozycji nie da się tu zmienić.${onInvoice ? ` ${onInvoice}` : ''}`
         : s === undefined
           ? 'Wpisz kwotę brutto w złotych, np. 15 albo 15,50.'
           : s === null
-            ? 'Np. przesyłka: wpisz kwotę brutto, którą płaci klient (puste: bez tej pozycji). Nie liczy się do zysku.'
+            ? 'Np. przesyłka: wpisz kwotę brutto, którą płaci klient (puste: bez tej pozycji). Nie liczy się do marży.'
             : onInvoice;
     };
     renderShippingHint();
@@ -576,13 +576,13 @@ export function showSalesPage(root: HTMLElement, deps: SalesPageDeps, note?: str
         el(
           'p',
           { class: 'sale-earned' },
-          'Zysk: ',
+          'Marża brutto: ',
           earned
             ? el('strong', {}, earningsText({ ...earned, estimated }))
             : el('span', { class: 'muted' }, costsProblem ? 'nie da się policzyć (koszty się nie wczytały)' : 'nie da się policzyć: brak ceny albo kosztu torebki (zakładka Produkty)'),
           ' ',
           infoTip(
-            'Zysk: cena netto minus koszt torebek (kawa z ubytkiem przy paleniu i opakowanie, jak w zakładce Produkty), także gratisów. Dodatkowa pozycja (przesyłka) się nie liczy. Marża (brutto, jak w Produktach): jaka część ceny netto zostaje po koszcie kawy i opakowania. Koszt zapisuje się ze sprzedażą; po wystawieniu faktury zostaje. „≈”: faktura sprzed zapisywania kosztów, liczona dzisiejszym kosztem.',
+            'Marża brutto (jak w zakładce Produkty): cena netto minus koszt torebek (kawa z ubytkiem przy paleniu i opakowanie), także gratisów, w złotych, i jaka to część ceny netto (%). Przed innymi kosztami, np. energii czy czasu. Dodatkowa pozycja (przesyłka) się nie liczy. Koszt zapisuje się ze sprzedażą; po wystawieniu faktury zostaje. „≈”: faktura sprzed zapisywania kosztów, liczona dzisiejszym kosztem.',
           ),
         ),
       );
@@ -1150,7 +1150,7 @@ export function showSalesPage(root: HTMLElement, deps: SalesPageDeps, note?: str
           el('strong', {}, formatPln(draft.totalGross)),
           ` (VAT ${draft.vatPercent} %)`,
         ),
-        el('p', { class: 'sale-earned' }, 'Zysk na tej fakturze: ', el('strong', {}, earningsText(saleEarnings(sale, saleLines, costOf)) || '— (brak kosztu torebki)')),
+        el('p', { class: 'sale-earned' }, 'Marża brutto na tej fakturze: ', el('strong', {}, earningsText(saleEarnings(sale, saleLines, costOf)) || '— (brak kosztu torebki)')),
         el(
           'p',
           { class: 'muted small' },

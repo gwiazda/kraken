@@ -289,14 +289,14 @@ would need a large extra library, so Kraken reads the JSON files instead (same d
   2026-11-28: only there, not in the list; read from Fakturownia each visit, not stored), and says when Fakturownia no
   longer has it ("nie ma jej w Fakturowni", e.g. deleted there), leaving the owner to set the sale back to "Faktura do
   wystawienia" or delete it.
-- **Margin on each invoice** (owner, 2026-12-01: "how much margin we have on it and how much złoty we earned"; data
+- **Margin on each invoice** (labelled "Marża brutto" everywhere, owner 2026-12-01: zł and %; owner, 2026-12-01: "how much margin we have on it and how much złoty we earned"; data
   version 19, `unit_cost_pln` on Sale lines): each line's cost of one bag (Products' cost: beans with the roast loss,
   and packaging) is worked out and saved with the sale, like the prices, and kept once the invoice is issued (a later,
   pricier delivery never changes an invoice already made). Earned = net price − cost of every bag, free bags included
   (they cost coffee and earn nothing); margin = earned ÷ net, whole percent (the gross margin, "marża brutto", as in
   Products: before other costs such as roasting energy or time; all amounts net of VAT); shipping is not counted. A sale saved
   before costs were saved (and the imported invoices) uses today's cost, shown with "≈". Shown on a sale's page (live,
-  with an ⓘ), on the invoice check screen, in a "Zysk" column of the Sales list, on a client's page (per sale and in
+  with an ⓘ), on the invoice check screen, in a "Marża brutto" column of the Sales list, on a client's page (per sale and in
   the totals) and on the Pulpit (this month and last month, by the sale's date; at the bottom, owner 2026-12-01). Without the costs (they could not
   be read) the margin is not shown and saving keeps the saved costs.
 - **Shipping on the invoice** (owner, 2026-12-01: so the invoice never needs editing in Fakturownia; data versions 19
@@ -307,8 +307,8 @@ would need a large extra library, so Kraken reads the JSON files instead (same d
   line with that name, 1 szt., is in the sale's totals (and in "Do zapłaty"), but not in the earnings or margin; the
   totals and "Zysk" are below it, at the bottom. Fixed once the invoice is issued.
 - **Sales list** (owner, 2026-12-01: "the view is broken… do we need Ilość"): no "Ilość" column any more; "Zysk" shows
-  what was earned with the margin under it, so the row fits; "Produkty" lists one product under another. On the
-  Pulpit, "Zysk" is a block with its heading like the others, at the bottom.
+  ("Marża brutto") the złoty with the percent under it, so the row fits; "Produkty" lists one product under another. On the
+  Pulpit, "Marża brutto" is a block with its heading like the others, at the bottom.
 - **A client's sales** (owner, 2026-11-28: "when I open a client's details I would like to know how much I sold to
   them, the list of invoices"): the client's page (Clients → click the client) has a **Sprzedaż** section, read only:
   the totals ("3 sprzedaże · 4 kg · 324 zł netto · 398,52 zł brutto") and each sale, newest first, with its date,

@@ -247,7 +247,7 @@ export function clientSales(
   // Earnings (owner, 2026-12-01): of the sales it can be worked out for; how many are left out, if any.
   const all = addEarnings(earnings);
   const missing = own.length - earnings.length;
-  const earnedText = all ? ` · zysk ${earningsText(all)}${missing > 0 ? ` (bez ${count(missing, 'sprzedaży', 'sprzedaży', 'sprzedaży')})` : ''}` : '';
+  const earnedText = all ? ` · marża brutto ${earningsText(all)}${missing > 0 ? ` (bez ${count(missing, 'sprzedaży', 'sprzedaży', 'sprzedaży')})` : ''}` : '';
   const summary = `${count(own.length, 'sprzedaż', 'sprzedaże', 'sprzedaży')} · ${formatKg(grams)} · ${formatWholePln(net)} netto · ${formatPln(gross)} brutto${earnedText}`;
   return { rows, summary, incomplete };
 }

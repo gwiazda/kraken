@@ -24,7 +24,7 @@ export function loadCostOf(sources: CostSources): Promise<{ costOf: CostOf; prob
     (found) => ({ costOf: costLookup(found.bagCosts), problem: '' }),
     (error: unknown) => {
       if (sources.isSignedOut(error) || sources.isIgnorable(error)) throw error;
-      return { costOf: () => undefined, problem: `Nie udało się wczytać kosztów torebek (${sources.describeError(error)}), więc zysk nie jest pokazany.` };
+      return { costOf: () => undefined, problem: `Nie udało się wczytać kosztów torebek (${sources.describeError(error)}), więc marża brutto nie jest pokazana.` };
     },
   );
 }

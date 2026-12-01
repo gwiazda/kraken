@@ -243,7 +243,7 @@ describe('clientSales: earnings (owner, 2026-12-01)', () => {
     const { rows, summary } = clientSales(sales, lines, 'C1', 230, costOf);
     expect(rows.map((r) => r.earned.replace(/\s/g, ' '))).toEqual(['≈ 50,00 zł · 50 %', '120,00 zł · 60 %']);
     // 300 zł net, cost 80 + 50 = 130 zł: 170 zł earned, 57 % (an estimate in it: ≈)
-    expect(summary.replace(/\s/g, ' ')).toContain('zysk ≈ 170,00 zł · 57 %');
+    expect(summary.replace(/\s/g, ' ')).toContain('marża brutto ≈ 170,00 zł · 57 %');
   });
 
   it('says how many sales are left out of the earnings', () => {
