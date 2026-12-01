@@ -31,24 +31,51 @@ export interface StoredCosts {
   readonly lines: readonly Pick<SaleLine, 'productId' | 'grams' | 'unitCostGrosze'>[];
 }
 
+const isIssued = (sale: Pick<Sale, 'status'>) => sale.status === 'issued' || sale.status === 'paid';
+
 /**
- * The cost of one bag to save with each line (null: cannot be worked out). Once the invoice is issued (or paid), a
- * line with the same product and size as a saved line with a cost keeps that cost (each saved line used once).
+ * The cost of one bag to save with each line (null: none). Once the invoice is issued (or paid), a line with the same
+ * product and size as a saved line keeps what that line has saved (each saved line used once), also nothing: an
+ * invoice saved before costs were saved (e.g. imported) stays an estimate ("≈") and is never given today's cost as if
+ * it were its own. Only a line added after issuing gets today's cost.
  */
 export function lineCosts(lines: readonly LineToPrice[], costOf: CostOf, stored: StoredCosts | null = null): (number | null)[] {
-  const issued = stored !== null && (stored.sale.status === 'issued' || stored.sale.status === 'paid');
-  const kept = issued ? stored.lines.filter((l) => l.unitCostGrosze !== null) : [];
+  const kept = stored !== null && isIssued(stored.sale) ? stored.lines : [];
   const used = new Set<number>();
   return lines.map((line) => {
     if (line.grams === null || line.productId === '') return null;
     const k = kept.findIndex((saved, i) => !used.has(i) && saved.productId === line.productId && saved.grams === line.grams);
     const saved = kept[k];
-    if (saved && saved.unitCostGrosze !== null) {
+    if (saved) {
       used.add(k);
       return saved.unitCostGrosze;
     }
     return costOf(line.productId, line.grams) ?? null;
   });
+}
+
+/**
+ * The costs to save with a sale: as lineCosts; when today's costs could not be read (`costsKnown` false), the saved
+ * ones stay whatever the invoice status (never overwritten with nothing).
+ */
+export function costsToSave(lines: readonly LineToPrice[], costOf: CostOf, stored: StoredCosts | null, costsKnown: boolean): (number | null)[] {
+  return costsKnown ? lineCosts(lines, costOf, stored) : lineCosts(lines, () => undefined, { sale: { status: 'issued' }, lines: stored?.lines ?? [] });
+}
+
+/**
+ * The costs to work the form's margin out with: those that will be saved, and today's for a line that will be saved
+ * without one (an invoice from before costs were saved): then the margin is an estimate ("≈"), as in the lists.
+ */
+export function costsToShow(lines: readonly LineToPrice[], toSave: readonly (number | null)[], costOf: CostOf): { costs: (number | null)[]; estimated: boolean } {
+  let estimated = false;
+  const costs = lines.map((line, i) => {
+    const saved = toSave[i] ?? null;
+    if (saved !== null || line.grams === null) return saved;
+    const today = costOf(line.productId, line.grams) ?? null;
+    if (today !== null) estimated = true;
+    return today;
+  });
+  return { costs, estimated };
 }
 
 /** The cells to save: each line's cost of one bag ('' when it cannot be worked out). */

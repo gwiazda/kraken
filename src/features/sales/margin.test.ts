@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { formatPln } from '../../core/numbers';
-import { addEarnings, costCells, costLookup, earningsNow, earningsText, lineCosts, saleEarnings } from './margin';
+import { addEarnings, costCells, costLookup, costsToSave, costsToShow, earningsNow, earningsText, lineCosts, saleEarnings } from './margin';
 import { lineFromFields, saleFromFields } from './model';
 
 // Made-up costs: KENIA 250 g costs 18,42 zł, 1 kg 66,10 zł; BURUNDI 250 g 20 zł.
@@ -31,10 +31,23 @@ describe('lineCosts', () => {
     expect(costCells([1842, null])).toEqual([{ unit_cost_pln: '18.42' }, { unit_cost_pln: '' }]);
   });
 
-  it('keeps the saved costs once the invoice is issued, matched by product and size', () => {
+  it('keeps what an issued invoice has saved, nothing included (an estimate stays one); a line added later gets today\'s', () => {
     const stored = { sale: { status: 'issued' as const }, lines: [{ productId: 'K', grams: 250, unitCostGrosze: 1500 }, { productId: 'B', grams: 250, unitCostGrosze: null }] };
-    expect(lineCosts(toPrice, costOf, stored)).toEqual([1500, 2000, null]);
+    expect(lineCosts(toPrice, costOf, stored)).toEqual([1500, null, null]); // B was saved without a cost: still none
+    expect(lineCosts([...toPrice, { productId: 'K', grams: 1000, bags: 1, free: false }], costOf, stored)).toEqual([1500, null, null, 6610]);
     expect(lineCosts(toPrice, costOf, { ...stored, sale: { status: 'to_issue' } })).toEqual([1842, 2000, null]); // not issued: worked out again
+  });
+
+  it('keeps the saved costs whatever the status when today\'s could not be read', () => {
+    const stored = { sale: { status: 'to_issue' as const }, lines: [{ productId: 'K', grams: 250, unitCostGrosze: 1500 }] };
+    expect(costsToSave(toPrice, costOf, stored, false)).toEqual([1500, null, null]);
+    expect(costsToSave(toPrice, costOf, stored, true)).toEqual([1842, 2000, null]);
+    expect(costsToSave(toPrice, costOf, null, false)).toEqual([null, null, null]);
+  });
+
+  it("shows the form's margin with today's cost where none will be saved, as an estimate", () => {
+    expect(costsToShow(toPrice, [1500, null, null], costOf)).toEqual({ costs: [1500, 2000, null], estimated: true });
+    expect(costsToShow(toPrice, [1500, 2000, null], costOf)).toEqual({ costs: [1500, 2000, null], estimated: false });
   });
 });
 

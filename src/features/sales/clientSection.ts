@@ -9,7 +9,7 @@ import { busy, cardTable, el, message } from '../../ui/dom';
 import { DEFAULT_SETTINGS, readSettings, type CostsRepository } from '../costs';
 import { clientSales } from './present';
 import type { SalesRepository } from './repo';
-import { loadCostOf, type CostSources } from './costsLoad';
+import { loadCostOf, readOnce, type CostSources } from './costsLoad';
 
 export interface ClientSalesDeps extends CostSources {
   repo: SalesRepository;
@@ -31,8 +31,9 @@ export function clientSalesSection(client: { id: string; name: string }, deps: C
     show(busy('Wczytuję sprzedaż…'));
     // Only VAT comes from Packaging & discounts: if it cannot be read, the sales still show, with the default VAT (and
     // a note), as on the Sales page.
+    const src = readOnce(deps); // Packaging & discounts read once for VAT and the costs
     const vat = () =>
-      deps.costs.load().then(
+      src.costs.load().then(
         (costs) => {
           const read = readSettings(costs.settings);
           return { vatTenths: read.settings.vatTenths, problems: read.problems };
@@ -42,7 +43,7 @@ export function clientSalesSection(client: { id: string; name: string }, deps: C
           return { vatTenths: DEFAULT_SETTINGS.vatTenths, problems: [`Nie udało się wczytać stawki VAT (${deps.describeError(error)}), więc brutto liczone jest z ${formatPercent(DEFAULT_SETTINGS.vatTenths)}.`] };
         },
       );
-    const all = () => Promise.all([deps.repo.load(), vat(), loadCostOf(deps)]);
+    const all = () => Promise.all([deps.repo.load(), vat(), loadCostOf(src)]);
     (fromClick ? deps.withGoogle(all) : all())
       .then(([stored, { vatTenths, problems: vatProblems }, costed]) => {
         if (!section.isConnected) return; // the client's page was left meanwhile

@@ -10,7 +10,7 @@ import { googleErrorNodes, type ErrorDeps } from '../../ui/googleErrors';
 import { isClientDeleted, type ClientsRepository } from '../clients';
 import { DEFAULT_SETTINGS, readSettings, type CostsRepository } from '../costs';
 import type { ProductsRepository } from '../products';
-import { loadCostOf, paidNote, readBackPaid, type CostSources, type SalesRepository } from '../sales';
+import { loadCostOf, paidNote, readBackPaid, readOnce, type CostSources, type SalesRepository } from '../sales';
 import type { Fakturownia } from '../../core/fakturownia';
 import { CONTACT_NOTE_MAX, SNOOZE_DAYS, contactFields, contactStates, type ContactKind, type ContactLog } from './modelContacts';
 import type { ContactsRepository } from './repo';
@@ -100,8 +100,9 @@ export function showDashboardPage(root: HTMLElement, deps: DashboardPageDeps, no
   function load(fromClick = false): void {
     render(el('h2', {}, 'Pulpit'), el('p', {}, busy('Wczytuję…')));
     // Only VAT comes from Packaging & discounts: if it cannot be read, the Pulpit still shows (gross at the default).
+    const src = readOnce(deps); // Products and Packaging & discounts read once for the page and the costs
     const vat = () =>
-      deps.costs.load().then(
+      src.costs.load().then(
         (costs) => {
           const read = readSettings(costs.settings);
           return { vatTenths: read.settings.vatTenths, problems: read.problems };
@@ -117,7 +118,7 @@ export function showDashboardPage(root: HTMLElement, deps: DashboardPageDeps, no
         if (deps.isSignedOut(error) || deps.isIgnorable(error)) throw error;
         return { contacts: [], problems: [`Nie udało się wczytać zakładki „Contacts” (${deps.describeError(error)}), więc nie widać, z kim już był kontakt ani kogo odłożono.`] };
       });
-    const all = () => Promise.all([deps.sales.load(), deps.clients.load(), deps.products.load(), vat(), contactLog(), loadCostOf(deps)]);
+    const all = () => Promise.all([deps.sales.load(), deps.clients.load(), src.products.load(), vat(), contactLog(), loadCostOf(src)]);
     (fromClick ? deps.withGoogle(all) : all())
       .then(([s, c, p, { vatTenths, problems }, k, costed]) => {
         if (!root.isConnected) return;

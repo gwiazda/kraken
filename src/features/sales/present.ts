@@ -163,7 +163,9 @@ export function savedTotals(
   lines: readonly Pick<SaleLine, 'free' | 'bags' | 'unitNetGrosze'>[],
   vatTenths: number,
 ): { net: number; gross: number } | null {
-  if (sale.kind !== 'sale' || lines.length === 0) return null;
+  const shipping = sale.shippingNetGrosze ?? null;
+  // A sale without lines has nothing to price, unless it still has its extra line (shipping).
+  if (sale.kind !== 'sale' || (lines.length === 0 && shipping === null)) return null;
   let net = 0;
   let gross = 0;
   for (const l of lines) {
@@ -172,7 +174,6 @@ export function savedTotals(
     net += l.unitNetGrosze * l.bags;
     gross += lineGross(l.unitNetGrosze * l.bags, vatTenths);
   }
-  const shipping = sale.shippingNetGrosze ?? null;
   if (shipping !== null) {
     net += shipping;
     gross += lineGross(shipping, vatTenths);
@@ -226,7 +227,7 @@ export function clientSales(
     const saleGrams = paid.every((l) => l.grams !== null && l.bags !== null) ? paid.reduce((sum, l) => sum + (l.grams ?? 0) * (l.bags ?? 0), 0) : null;
     grams += saleGrams ?? 0;
     // A sale without lines (all removed) sold nothing; savedTotals has no total for it, as it has nothing to price.
-    const totals = saleLines.length === 0 ? { net: 0, gross: 0 } : savedTotals(sale, saleLines, vatTenths);
+    const totals = savedTotals(sale, saleLines, vatTenths) ?? (saleLines.length === 0 ? { net: 0, gross: 0 } : null);
     net += totals?.net ?? 0;
     gross += totals?.gross ?? 0;
     if (!totals || saleGrams === null) incomplete += 1;

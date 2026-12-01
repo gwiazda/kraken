@@ -174,6 +174,11 @@ describe('prices on the screen (owner, 2026-11-27)', () => {
 });
 
 describe('savedTotals', () => {
+  it('counts the shipping of a sale whose lines were all removed', () => {
+    expect(savedTotals(sale(2, { shipping_net_pln: '12.2' }), [], 230)).toEqual({ net: 1220, gross: 1501 });
+    expect(savedTotals(sale(2), [], 230)).toBeNull();
+  });
+
   it('includes the shipping (it is on the invoice)', () => {
     expect(savedTotals(sale(2, { shipping_net_pln: '12.2' }), [line(2, 'S2', { unit_price_net_pln: '10', bags: '1' })], 230)).toEqual({ net: 2220, gross: 1230 + 1501 });
   });

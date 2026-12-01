@@ -28,3 +28,17 @@ export function loadCostOf(sources: CostSources): Promise<{ costOf: CostOf; prob
     },
   );
 }
+
+/**
+ * The same sources, each of Products and Packaging & discounts read only once however often asked (a page reads them
+ * for itself and for the costs at the same time: one request each, gentle on Google's quota). For one load of a page.
+ */
+export function readOnce<T extends Pick<CostSources, 'products' | 'costs'>>(sources: T): T {
+  let products: ReturnType<ProductsRepository['load']> | null = null;
+  let costs: ReturnType<CostsRepository['load']> | null = null;
+  return {
+    ...sources,
+    products: { ...sources.products, load: () => (products ??= sources.products.load()) },
+    costs: { ...sources.costs, load: () => (costs ??= sources.costs.load()) },
+  };
+}
