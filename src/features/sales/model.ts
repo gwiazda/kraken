@@ -23,7 +23,7 @@ import { BAG_SIZES_G, isBagSize } from '../../domain/bagSizes';
 export type Fields = Readonly<Record<string, string>>;
 
 export const SALES_TAB = 'Sales';
-export const SALE_COLUMNS = ['date', 'kind', 'client_id', 'place', 'reason', 'invoice_status', 'invoice_number', 'invoice_date', 'paid_date', 'notes', 'discount_percent', 'fakturownia_id', 'fakturownia_url', 'shipping_net_pln'] as const;
+export const SALE_COLUMNS = ['date', 'kind', 'client_id', 'place', 'reason', 'invoice_status', 'invoice_number', 'invoice_date', 'paid_date', 'notes', 'discount_percent', 'fakturownia_id', 'fakturownia_url', 'shipping_net_pln', 'shipping_name'] as const;
 export const SALE_LINES_TAB = 'Sale lines';
 export const LINE_COLUMNS = ['sale_id', 'position', 'product_id', 'bag_size_g', 'bags', 'unit_price_net_pln', 'free', 'price_kind', 'unit_cost_pln'] as const;
 
@@ -70,6 +70,8 @@ export interface Sale {
   readonly fakturowniaUrl: string;
   /** The shipping charged on the invoice, net (grosze); null when none (owner, 2026-12-01). */
   readonly shippingNetGrosze: number | null;
+  /** That line's name on the invoice ("Przesyłka kurier"); '' means the usual "Przesyłka". */
+  readonly shippingName: string;
   readonly createdBy: string;
   readonly problems: readonly string[];
   readonly deletedAt: string;
@@ -133,6 +135,7 @@ export function saleFromFields(fields: Fields, row: number): Sale {
       const grosze = parseMoney(text(fields, 'shipping_net_pln'));
       return typeof grosze === 'number' && grosze > 0 ? grosze : null;
     })(),
+    shippingName: text(fields, 'shipping_name'),
     discountTenths: (() => {
       const tenths = percentFromCell(text(fields, 'discount_percent'));
       return typeof tenths === 'number' && tenths > 0 ? tenths : null;
@@ -256,6 +259,8 @@ export interface SaleForm {
   notes: string;
   /** Shipping charged, gross, as typed ("15", "15,50"); '' for none. Sales only. */
   shipping: string;
+  /** Its line's name on the invoice, "Przesyłka" unless changed (e.g. "Przesyłka kurier"). */
+  shippingName: string;
   lines: LineForm[];
 }
 
@@ -265,6 +270,7 @@ export interface SaleErrors {
   place?: string;
   notes?: string;
   shipping?: string;
+  shippingName?: string;
   lines?: string;
   /** Per line, in order. */
   line: (string | undefined)[];
@@ -272,7 +278,12 @@ export interface SaleErrors {
 
 export const emptyLine = (kind: SaleKind = 'sale'): LineForm => ({ productId: '', grams: String(defaultGrams(kind)), bags: '1', free: false });
 
-export const emptySaleForm = (today: string): SaleForm => ({ date: today, kind: 'sale', clientId: '', place: '', notes: '', shipping: '', lines: [emptyLine()] });
+export const emptySaleForm = (today: string): SaleForm => ({ date: today, kind: 'sale', clientId: '', place: '', notes: '', shipping: '', shippingName: SHIPPING_NAME, lines: [emptyLine()] });
+
+/** The shipping line's name on the invoice unless changed (owner, 2026-12-01). */
+export const SHIPPING_NAME = 'Przesyłka';
+/** At most this many characters in that name. */
+export const SHIPPING_NAME_MAX = 100;
 
 /** The most a shipping charge can be (gross, grosze): a typo guard. */
 export const MAX_SHIPPING_GROSZE = 100000;
@@ -302,6 +313,7 @@ export function formFromSale(sale: Sale, lines: readonly SaleLine[], vatTenths =
     place: sale.place,
     notes: sale.notes,
     shipping: sale.kind === 'sale' ? shippingText(sale.shippingNetGrosze, vatTenths) : '',
+    shippingName: sale.shippingName || SHIPPING_NAME,
     lines: lines.map((l) => ({
       productId: l.productId,
       grams: l.grams === null ? text(l.source, 'bag_size_g') : String(l.grams),
@@ -337,6 +349,8 @@ export function validateSale(
   if (form.notes.length > 2000) errors.notes = 'Najwyżej 2000 znaków.';
   const shipping = form.kind === 'sale' ? shippingFromGross(form.shipping, vatTenths) : null;
   if (shipping === undefined) errors.shipping = `Przesyłka: wpisz kwotę brutto w złotych, np. 15 albo 15,50 (najwyżej ${MAX_SHIPPING_GROSZE / 100} zł), albo zostaw puste.`;
+  const shippingName = form.shippingName.trim().replace(/\s+/g, ' ') || SHIPPING_NAME;
+  if (shipping && shippingName.length > SHIPPING_NAME_MAX) errors.shippingName = `Nazwa pozycji przesyłki: najwyżej ${SHIPPING_NAME_MAX} znaków.`;
   if (form.lines.length === 0) errors.lines = 'Dodaj co najmniej jeden produkt.';
   const lines = form.lines.map((line, i) => {
     const bags = typedBags(line.bags);
@@ -355,7 +369,7 @@ export function validateSale(
       free: form.kind === 'sale' && line.free ? 'yes' : '',
     };
   });
-  const failed = [errors.date, errors.client, errors.place, errors.notes, errors.shipping, errors.lines, ...errors.line].some((e) => e);
+  const failed = [errors.date, errors.client, errors.place, errors.notes, errors.shipping, errors.shippingName, errors.lines, ...errors.line].some((e) => e);
   if (failed) return { ok: false, errors };
   return {
     ok: true,
@@ -366,6 +380,8 @@ export function validateSale(
       place: form.kind === 'sample' && form.clientId === '' ? place : '',
       notes: form.notes,
       shipping_net_pln: shipping ? moneyText(shipping.net) : '',
+      // The usual name is not stored: '' means "Przesyłka".
+      shipping_name: shipping && shippingName !== SHIPPING_NAME ? shippingName : '',
     },
     lines,
   };

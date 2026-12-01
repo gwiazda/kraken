@@ -78,7 +78,7 @@ describe('validateSale', () => {
   it('stores a sale with its lines', () => {
     expect(validateSale(form(), ['C1'], ['P1'])).toEqual({
       ok: true,
-      fields: { date: '2026-11-19', kind: 'sale', client_id: 'C1', place: '', notes: '', shipping_net_pln: '' },
+      fields: { date: '2026-11-19', kind: 'sale', client_id: 'C1', place: '', notes: '', shipping_net_pln: '', shipping_name: '' },
       lines: [{ position: '1', product_id: 'P1', bag_size_g: '1000', bags: '3', unit_price_net_pln: '', free: '' }],
     });
   });
@@ -283,7 +283,7 @@ describe('shipping (owner, 2026-12-01)', () => {
   });
 
   it('saves it with a sale only, and shows it back as the invoice gross', () => {
-    const form = { date: '2026-12-01', kind: 'sale' as const, clientId: 'C1', place: '', notes: '', shipping: '15', lines: [{ productId: 'P1', grams: '250', bags: '2', free: false }] };
+    const form = { date: '2026-12-01', kind: 'sale' as const, clientId: 'C1', place: '', notes: '', shipping: '15', shippingName: 'Przesyłka', lines: [{ productId: 'P1', grams: '250', bags: '2', free: false }] };
     const ok = validateSale(form, ['C1'], ['P1'], 230);
     expect(ok.ok && ok.fields['shipping_net_pln']).toBe('12.2');
     const sample = validateSale({ ...form, kind: 'sample' }, ['C1'], ['P1'], 230);
@@ -294,6 +294,20 @@ describe('shipping (owner, 2026-12-01)', () => {
     expect(saved.shippingNetGrosze).toBe(1220);
     expect(formFromSale(saved, [], 230).shipping).toBe('15,01');
     expect(formFromSale(sale(3), [], 230).shipping).toBe('');
+  });
+
+  it('keeps the line\'s name: the usual "Przesyłka" is not stored, another one is', () => {
+    const form = { date: '2026-12-01', kind: 'sale' as const, clientId: 'C1', place: '', notes: '', shipping: '15', shippingName: '  Przesyłka   kurier ', lines: [{ productId: 'P1', grams: '250', bags: '2', free: false }] };
+    const custom = validateSale(form, ['C1'], ['P1'], 230);
+    expect(custom.ok && custom.fields['shipping_name']).toBe('Przesyłka kurier');
+    const usual = validateSale({ ...form, shippingName: '' }, ['C1'], ['P1'], 230);
+    expect(usual.ok && usual.fields['shipping_name']).toBe(''); // "Przesyłka"
+    const none = validateSale({ ...form, shipping: '' }, ['C1'], ['P1'], 230);
+    expect(none.ok && none.fields['shipping_name']).toBe(''); // no shipping, no name
+    const long = validateSale({ ...form, shippingName: 'x'.repeat(101) }, ['C1'], ['P1'], 230);
+    expect(long.ok ? '' : long.errors.shippingName).toContain('100');
+    expect(formFromSale(sale(4, { shipping_net_pln: '12.2', shipping_name: 'Przesyłka kurier' }), [], 230).shippingName).toBe('Przesyłka kurier');
+    expect(formFromSale(sale(5), [], 230).shippingName).toBe('Przesyłka');
   });
 
   it('reads a line\'s saved cost of one bag', () => {

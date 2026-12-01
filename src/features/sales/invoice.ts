@@ -10,13 +10,11 @@ import { moneyText } from '../../core/numbers';
 import { formatBagSize } from '../../domain/bagSizes';
 import { lineGross as grossOfLine } from '../../domain/prices';
 import type { Client } from '../clients';
-import { statusChange, type Sale, type SaleLine } from './model';
+import { SHIPPING_NAME, statusChange, type Sale, type SaleLine } from './model';
 import { priceCells, type SalePricing } from './pricing';
 
 /** Days to pay (owner, 2026-11-28). */
 export const PAYMENT_DAYS = 14;
-/** The shipping line's name on the invoice (owner, 2026-12-01). */
-export const SHIPPING_NAME = 'Przesyłka';
 
 /** What the check screen shows and what is sent (the client's id in Fakturownia is found when issuing). */
 export interface InvoiceDraft {
@@ -72,7 +70,7 @@ export function invoiceDraft(
       totalGross: moneyText(lineGross(l)),
       tax: vatTenths / 10,
     })),
-    ...(shipping === null ? [] : [{ name: SHIPPING_NAME, quantity: 1, priceNet: moneyText(shipping), totalGross: moneyText(shippingGross), tax: vatTenths / 10 }]),
+    ...(shipping === null ? [] : [{ name: sale.shippingName || SHIPPING_NAME, quantity: 1, priceNet: moneyText(shipping), totalGross: moneyText(shippingGross), tax: vatTenths / 10 }]),
   ];
   const totalNet = paid.reduce((sum, l) => sum + (l.unitNetGrosze ?? 0) * (l.bags ?? 0), 0) + (shipping ?? 0);
   return {

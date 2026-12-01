@@ -20,6 +20,11 @@ describe('invoiceDraft (owner, 2026-11-28)', () => {
     expect(result.ok && [result.draft.totalNet, result.draft.totalGross, result.draft.lineGross]).toEqual([89600 + 1220, 110208 + 1501, [110208, 1501]]);
   });
 
+  it('uses the shipping line\'s own name when it has one', () => {
+    const result = invoiceDraft(sale(2, { shipping_net_pln: '12.2', shipping_name: 'Przesyłka kurier' }), [line(2)], client(), productName, 230, '2026-11-28');
+    expect(result.ok && result.draft.request.positions.at(-1)?.name).toBe('Przesyłka kurier');
+  });
+
   it('builds the invoice from the saved sale: CEIDG name, NIP, lines "KENIA 1 kg", saved net prices, 14 days, VAT 23 %', () => {
     const lines = [line(2), line(3, { product_id: 'G', bag_size_g: '250', bags: '16', unit_price_net_pln: '30', price_kind: 'discount' }), line(4, { free: 'yes', bags: '2', unit_price_net_pln: '' })];
     const result = invoiceDraft(sale(2), lines, client(), productName, 230, '2026-11-28');
