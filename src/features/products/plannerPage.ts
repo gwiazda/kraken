@@ -55,7 +55,7 @@ export function showPlannerPage(root: HTMLElement, deps: PlannerPageDeps, start:
         // Every product with its beans and main prices, to compare the plan with.
         const products = sortProducts(stored.products)
           .filter((p) => !isDeleted(p))
-          .map((p) => ({ name: p.name, beans: beansOf(stored.beans, p.id).map(formFromBean), prices: p.prices }));
+          .map((p) => ({ name: p.name, beans: beansOf(stored.beans, p.id).map(formFromBean), prices: p.prices, maxDiscountTenths: p.maxDiscountTenths }));
         const show = (plan: PlannerStart) => {
           const planner = createPlanner(found, plan, {
             pricesTitle: 'Ceny do sprawdzenia, z VAT',

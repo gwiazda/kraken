@@ -288,7 +288,10 @@ export function priceView(
     if (price.kind === 'free') return { item, bags, base: '', why: 'gratis', price: '', missing: false };
     if (price.kind === 'missing') return { item, bags, base: '', why: price.reason, price: '', missing: true };
     const base = price.retailGross === undefined ? '' : `${formatPln(roundGrosze(netOf(price.retailGross, vatTenths)))} / ${formatWholePln(price.retailGross)}`;
-    const why = price.kind === 'special' ? 'cena specjalna' : pricing.discountTenths === null ? 'bez rabatu' : `−${formatPercent(pricing.discountTenths)}`;
+    // A product with a highest discount (owner, 2026-12-04) shows its own, lower discount.
+    const own = 'cappedTenths' in price && price.cappedTenths !== undefined ? price.cappedTenths : pricing.discountTenths;
+    const why =
+      price.kind === 'special' ? 'cena specjalna' : own === null || own === 0 ? 'bez rabatu' : `−${formatPercent(own)}${own !== pricing.discountTenths ? ' (najwyższy dla produktu)' : ''}`;
     return { item, bags, base, why: price.kept ? `${why}, jak na fakturze` : why, price: `${formatWholePln(price.unitNet)} / ${gross(price.unitNet)}`, missing: false };
   });
   const name = pricing.discountKept ? 'jak na fakturze' : pricing.discountTenths === null ? '' : discountName(pricing.discountTenths);

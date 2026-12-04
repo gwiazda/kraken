@@ -29,6 +29,12 @@ export const lineGross = (net: number, vatTenths: number) => roundGrosze(grossOf
  */
 export const roundToZloty = (amount: number) => roundGrosze(roundGrosze(amount) / 100) * 100;
 
+/**
+ * A product's discount with its cap (owner, 2026-12-04: one product should get at most 15 %, not 25 or 30 %): the
+ * weight's discount, but never more than the product's maximum; no maximum (null) leaves it as it is.
+ */
+export const cappedDiscount = (tenths: number, maxTenths: number | null): number => (maxTenths === null ? tenths : Math.min(tenths, maxTenths));
+
 /** A wholesale price: net rounded to whole złoty (what the customer is offered), and its gross for the invoice. */
 export interface WholesalePrice {
   /** Grosze, a multiple of 100. */

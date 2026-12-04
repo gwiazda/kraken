@@ -33,6 +33,8 @@ export interface DealProduct {
   readonly id: string;
   readonly name: string;
   readonly prices: Readonly<Partial<Record<BagSize, number>>>;
+  /** Its highest discount (tenths; owner, 2026-12-04); null or left out: no limit. */
+  readonly maxDiscountTenths?: number | null;
   readonly deletedAt: string;
 }
 

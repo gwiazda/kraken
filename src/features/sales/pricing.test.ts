@@ -19,6 +19,32 @@ const data = (special: Record<string, number> = {}, discounts: PricingData['disc
 const line = (productId: string, grams: number, bags: number, free = false): LineToPrice => ({ productId, grams, bags, free });
 
 describe('priceSale (owner, 2026-11-27)', () => {
+  it("caps a product's discount at its highest, its kilograms still counting for the weight (owner, 2026-12-04)", () => {
+    const capped = { ...data(), maxDiscount: (p: string) => (p === 'G' ? 150 : null) };
+    // 12 kg of KENIA + 1 kg GWATEMALA 250 g bags: 13 kg → −25 % for KENIA; GWATEMALA stops at −15 %
+    const p = priceSale([line('K', 1000, 12), line('G', 250, 4)], capped);
+    expect(p.discountTenths).toBe(250);
+    // 49 zł gross → 39,84 net × 0,85 = 33,86 → 34 zł; KENIA 178,86 × 0,75 = 134,15 → 134 zł
+    expect(p.lines).toEqual([
+      { kind: 'discount', unitNet: 13400, totalNet: 160800, kept: false, retailGross: 22000 },
+      { kind: 'discount', unitNet: 3400, totalNet: 13600, kept: false, retailGross: 4900, cappedTenths: 150 },
+    ]);
+    // the cap never raises a discount: 1 kg in all, −15 % for both, nothing marked
+    expect(priceSale([line('G', 250, 4)], capped).lines[0]).toEqual({ kind: 'discount', unitNet: 3400, totalNet: 13600, kept: false, retailGross: 4900 });
+  });
+
+  it("shows the capped discount next to a price kept from an issued invoice", () => {
+    const capped = { ...data(), maxDiscount: (p: string) => (p === 'G' ? 150 : null) };
+    const stored = { sale: { discountTenths: 250, status: 'issued' as const, clientId: 'C1' }, lines: [{ productId: 'G', grams: 250, free: false, unitNetGrosze: 3400, priceKind: 'discount' as const }] };
+    expect(priceSale([line('G', 250, 4)], capped, stored).lines[0]).toEqual({ kind: 'discount', unitNet: 3400, totalNet: 13600, kept: true, retailGross: undefined, cappedTenths: 150 });
+  });
+
+  it("reads a product's highest discount from Products", () => {
+    const products = [productFromFields({ id: 'G', name: 'GWATEMALA', price_250_gross_pln: '49', max_discount_percent: '15' }, 2), productFromFields({ id: 'K', name: 'KENIA', price_250_gross_pln: '59' }, 3)];
+    const d = pricingDataFrom({ products, deals: [], discounts: data().discounts, vatTenths: 230 }, 'C1');
+    expect([d.maxDiscount?.('G'), d.maxDiscount?.('K'), d.maxDiscount?.('X')]).toEqual([150, null, null]);
+  });
+
   it('prices every line at the discount for the total weight: 4 kg is −15 %', () => {
     const p = priceSale([line('K', 1000, 2), line('K', 250, 8)], data());
     expect(p.weightGrams).toBe(4_000);

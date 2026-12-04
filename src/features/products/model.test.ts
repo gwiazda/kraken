@@ -118,8 +118,30 @@ describe('the product form', () => {
         price_500_gross_pln: '',
         price_1000_gross_pln: '220.5',
         status: '',
+        max_discount_percent: '',
       },
     });
+  });
+
+  it('keeps a highest discount (owner, 2026-12-04), or none', () => {
+    const ok = validateProductForm({ ...emptyProductForm(), name: 'Indonezja', maxDiscount: ' 15 ' });
+    expect(ok.ok && ok.fields['max_discount_percent']).toBe('15');
+    const half = validateProductForm({ ...emptyProductForm(), name: 'Indonezja', maxDiscount: '12,5' });
+    expect(half.ok && half.fields['max_discount_percent']).toBe('12.5');
+    const none = validateProductForm({ ...emptyProductForm(), name: 'Indonezja', maxDiscount: '' });
+    expect(none.ok && none.fields['max_discount_percent']).toBe('');
+    for (const typed of ['abc', '100', '0,15']) {
+      const bad = validateProductForm({ ...emptyProductForm(), name: 'Indonezja', maxDiscount: typed });
+      expect(bad.ok ? '' : bad.errors.maxDiscount).toContain('najwyższy rabat');
+    }
+  });
+
+  it('reads the highest discount back, and says when it cannot', () => {
+    expect(productFromFields({ id: 'P1', name: 'Indonezja', max_discount_percent: '15' }, 2).maxDiscountTenths).toBe(150);
+    expect(productFromFields({ id: 'P1', name: 'Indonezja', max_discount_percent: '' }, 2).maxDiscountTenths).toBeNull();
+    const broken = productFromFields({ id: 'P1', name: 'Indonezja', max_discount_percent: 'dużo' }, 2);
+    expect([broken.maxDiscountTenths, broken.problems.some((t) => t.includes('najwyższego rabatu'))]).toEqual([null, true]);
+    expect(formFromProduct(productFromFields({ id: 'P1', name: 'Indonezja', max_discount_percent: '12.5' }, 2)).maxDiscount).toBe('12,5');
   });
 
   it('explains what is wrong', () => {

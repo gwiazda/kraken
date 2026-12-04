@@ -1,11 +1,11 @@
 # Status
 
-_Last updated: 2026-12-01_
+_Last updated: 2026-12-04_
 
 Snapshot of where work stopped. Rewritten at the end of each session; see `CLAUDE.md` for lasting decisions.
 
 ## Done (all merged and live at https://gwiazda.github.io/kraken/)
-- Sign-in, choose/create the Kraken sheet, versioned migrations with backup (sheet needs **data version 18**, 20 after the margin PR:
+- Sign-in, choose/create the Kraken sheet, versioned migrations with backup (sheet needs **data version 20**, 21 after the highest-discount PR:
   "Special prices" (#36), "Sale notes" tabs, the products' status, the discounts' from_kg, the sales' price and Fakturownia columns, the Contacts tab; the owner clicks "Aktualizuj teraz" once if Kraken asks).
 - Lots, Roasts and Sync with RoasTime (lots and roasts in one step, stock left per lot).
 - Products (the one place for prices, beans, cost of one bag), Product planner, Packaging & discounts.
@@ -20,6 +20,8 @@ Snapshot of where work stopped. Rewritten at the end of each session; see `CLAUD
   W sprzedaży / Próbne / Wycofane (data version 14; only products on sale on the Offer) and Sales opening on
   "Faktura do wystawienia" (#50), no discount per client and the invoice price rules written down (#52), each
   discount's starting weight "od … kg" (#53), prices in Sales (#54), the Fakturownia middleman (#55).
+- **Marża brutto** per invoice (Sales, a client's page, Pulpit) and an extra invoice line such as shipping (#65, data
+  versions 19–20).
 - **Pulpit** (#63, #64): the first tab and start screen, compact, with "Do kontaktu" (Skontaktowano / Odłóż na 14
   dni / Nie przypominaj, each with a note; data version 18: the Contacts tab) and "Do zapłaty".
 - A client's page lists its sales and totals (#62). The owner's invoices from Fakturownia (09–11/2026, Krak only)
@@ -31,9 +33,8 @@ Snapshot of where work stopped. Rewritten at the end of each session; see `CLAUD
   have grosze).
 
 ## In progress
-- **Margin and shipping** (branch `claude/margin-shipping`, data versions 19 and 20; the owner's sheet is already at 19
-  from a local copy, so the live site refuses it until this is merged): earned złoty and margin per invoice
-  (sale's page, Sales list, client's page, Pulpit); shipping typed on a sale, invoiced as "Przesyłka".
+- **A product's highest discount** (branch `claude/product-max-discount`, data version 21): e.g. 15 % for one product
+  instead of 25/30 %, everywhere discounts apply.
 - The imported invoices (09–11/2026) have no Fakturownia id, so their paid status is set by hand; the owner may send
   the unpaid ones' links to link them (offered 2026-12-01).
 

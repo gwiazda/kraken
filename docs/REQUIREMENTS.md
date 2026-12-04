@@ -394,6 +394,15 @@ remembers it and uses it on that client's offers.
 
 ## 6. Cost calculation and pricing
 
+**[R] A product's highest discount** (owner, 2026-12-04: "in one product offer only 15 % instead of 25 and 30 %";
+data version 21, `max_discount_percent` on Products): "Najwyższy rabat (%)" in a product's form, empty for no limit.
+The product gets the discount for the invoice's weight as any other, but never more than that (a cap, not a fixed
+discount: a small invoice still gets the lower tiers' discount or none). Its kilograms still count for the weight
+that sets the other products' discount. Applied everywhere a discount is: a sale's prices (the line shows "−15 %
+(najwyższy dla produktu)"), the Offer (every tier at most that, the label showing the discount it really gets), a
+product's price table and the Planner's comparison (a column above it at the capped price, "maks. −15 %"), and the
+"zamiast …" of a client's special prices. An issued invoice keeps its saved prices as always.
+
 **[R]** Calculate what one bag of coffee costs to make, to set the retail price.
 
 **[R] Columns from the brief** (one row per green-coffee delivery or lot):
@@ -648,9 +657,9 @@ Drive until the owner deletes them. A brand-new sheet is created in one all-or-n
 migrations describe (a test checks it equals an updated old sheet).
 
 **[R] Tabs:** one tab per kind of record, with row 1 as column headers, each added by a migration when its feature
-is built. Today (data version 20): `_meta`, Lots, Roasts, Cost settings, Bag costs, Lot costs, Price list (no longer
+is built. Today (data version 21): `_meta`, Lots, Roasts, Cost settings, Bag costs, Lot costs, Price list (no longer
 read), Products, Discounts, Product beans, Clients, Sales, Sale lines, Special prices (section 5, version 12), Sale
-notes (follow-up notes on samples, section 4, version 13); version 14 adds the products' `status` column, version 15 the discounts' `from_kg`, version 16 a sale's `discount_percent` and its lines' `price_kind`, version 17 a sale's `fakturownia_id` and `fakturownia_url`, version 18 the Contacts tab (section 8), version 19 each sale line's `unit_cost_pln` and a sale's `shipping_net_pln`, version 20 a sale's `shipping_name`.
+notes (follow-up notes on samples, section 4, version 13); version 14 adds the products' `status` column, version 15 the discounts' `from_kg`, version 16 a sale's `discount_percent` and its lines' `price_kind`, version 17 a sale's `fakturownia_id` and `fakturownia_url`, version 18 the Contacts tab (section 8), version 19 each sale line's `unit_cost_pln` and a sale's `shipping_net_pln`, version 20 a sale's `shipping_name`, version 21 a product's `max_discount_percent` (section 6).
 - **[P]** You can still open and read the sheet directly. Editing it by hand is possible, but the app is the preferred way.
 
 ---

@@ -41,3 +41,12 @@ describe('dealRows', () => {
     ]);
   });
 });
+
+describe('dealRows: a product with a highest discount (owner, 2026-12-04)', () => {
+  it('compares with the capped prices, naming the discount it really gets', () => {
+    const capped: DealProduct = { ...kenia, maxDiscountTenths: 150 };
+    expect(dealRows([deal(2)], 'C1', [capped], [{ tenths: 150, name: 'Do 10 kg' }, { tenths: 250, name: '10–20 kg' }], 230, costs)[0]?.insteadOf.replace(/\s/g, ' ')).toBe(
+      'zamiast 41 zł (Do 10 kg) / 41 zł (−15 %)',
+    );
+  });
+});

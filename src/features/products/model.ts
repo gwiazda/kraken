@@ -4,6 +4,7 @@
 
 import { moneyText, parseMoney } from '../../core/numbers';
 import { BAG_SIZES_G, formatBagSize, type BagSize } from '../../domain/bagSizes';
+import { percentFromCell, percentText } from '../../domain/percent';
 
 type Fields = Readonly<Record<string, string>>;
 
@@ -28,6 +29,8 @@ export const PRODUCT_COLUMNS = [
   'position',
   // Migration 014: on sale (empty), trial or withdrawn (owner, 2026-11-26).
   'status',
+  // Migration 021: the highest discount this product gets (owner, 2026-12-04), e.g. 15; empty for no limit.
+  'max_discount_percent',
 ] as const;
 
 /**
@@ -66,6 +69,11 @@ export interface Product {
   readonly position: number | null;
   /** null when the cell cannot be read (then it shows with the products on sale, but never goes on an offer). */
   readonly status: ProductStatus | null;
+  /**
+   * The highest discount it gets (tenths; owner, 2026-12-04: "only 15 % instead of 25 and 30 %"): the weight's discount
+   * but never more; null for no limit (also when the cell cannot be read, with a problem).
+   */
+  readonly maxDiscountTenths: number | null;
   /** Cells Kraken could not read, one sentence each. */
   readonly problems: readonly string[];
   readonly deletedAt: string;
@@ -88,6 +96,9 @@ export function productFromFields(fields: Fields, row: number): Product {
   const statusCell = text(fields, 'status');
   const status = statusOf(statusCell);
   if (status === null) problems.push(`Nie da się odczytać statusu „${statusCell}” (${name || `wiersz ${row}`}), więc produkt nie trafia do oferty. Wybierz status w produkcie.`);
+  const maxCell = text(fields, 'max_discount_percent');
+  const max = percentFromCell(maxCell);
+  if (max === undefined) problems.push(`Nie da się odczytać najwyższego rabatu „${maxCell}” (${name || `wiersz ${row}`}), więc produkt dostaje zwykłe rabaty. Popraw go w produkcie.`);
   return {
     id: text(fields, 'id'),
     row,
@@ -102,6 +113,7 @@ export function productFromFields(fields: Fields, row: number): Product {
     prices,
     position: positionOf(text(fields, 'position')),
     status,
+    maxDiscountTenths: typeof max === 'number' ? max : null,
     problems,
     deletedAt: text(fields, 'deleted_at'),
     source: fields,
@@ -195,6 +207,8 @@ export interface ProductForm {
   price1000: string;
   /** A ProductStatus, or KEEP_STATUS: leave a stored status Kraken cannot read as it is. */
   status: string;
+  /** The highest discount, in percent as typed ("15"); '' for no limit. */
+  maxDiscount: string;
 }
 
 /** The form's value for "keep the status cell as it is" (it cannot be read; the owner corrects it on purpose). */
@@ -231,6 +245,7 @@ export const emptyProductForm = (): ProductForm => ({
   price500: '',
   price1000: '',
   status: 'on_sale',
+  maxDiscount: '',
 });
 
 /** The form as the owner sees it: prices "45" or "45,90" (a price Kraken cannot read is shown as typed). */
@@ -253,6 +268,7 @@ export function formFromProduct(product: Product): ProductForm {
     price500: price(500),
     price1000: price(1000),
     status: product.status ?? KEEP_STATUS,
+    maxDiscount: product.maxDiscountTenths === null ? text(product.source, 'max_discount_percent') : percentText(product.maxDiscountTenths).replace('.', ','),
   };
 }
 
@@ -280,6 +296,9 @@ export function validateProductForm(form: ProductForm): { ok: true; fields: Reco
   }
   if ((PRODUCT_STATUSES as readonly string[]).includes(form.status)) fields['status'] = STATUS_CELLS[form.status as ProductStatus];
   else if (form.status !== KEEP_STATUS) errors.status = 'Wybierz status.'; // KEEP_STATUS: the cell is not written
+  const max = percentFromCell(form.maxDiscount.trim());
+  if (max === undefined) errors.maxDiscount = 'Wpisz najwyższy rabat w procentach, np. 15 (od 1 do 99), albo zostaw puste: wtedy zwykłe rabaty.';
+  else fields['max_discount_percent'] = max === null ? '' : percentText(max);
   return Object.keys(errors).length > 0 ? { ok: false, errors } : { ok: true, fields };
 }
 

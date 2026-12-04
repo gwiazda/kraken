@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { grossOf, netOf, roundGrosze, roundToZloty, wholesalePrice, grossMarginPercent } from './prices';
+import { cappedDiscount, grossOf, netOf, roundGrosze, roundToZloty, wholesalePrice, grossMarginPercent } from './prices';
 
 describe('VAT and rounding', () => {
   it('adds VAT and rounds half up to the grosz', () => {
@@ -58,5 +58,16 @@ describe('grossMarginPercent', () => {
   it('rounds halves away from zero, the same for a profit and a loss', () => {
     expect(grossMarginPercent(10000, 5750)).toBe(43); // 42,5 %
     expect(grossMarginPercent(10000, 14250)).toBe(-43); // −42,5 %
+  });
+});
+
+describe('cappedDiscount (owner, 2026-12-04)', () => {
+  it('gives the weight\'s discount, never more than the product\'s highest; no highest leaves it as it is', () => {
+    expect(cappedDiscount(250, 150)).toBe(150); // 25 % for the weight, the product stops at 15 %
+    expect(cappedDiscount(300, 150)).toBe(150);
+    expect(cappedDiscount(150, 150)).toBe(150);
+    expect(cappedDiscount(0, 150)).toBe(0); // a small invoice: no discount, as for any product
+    expect(cappedDiscount(250, null)).toBe(250);
+    expect(cappedDiscount(250, 0)).toBe(0); // "0": never a discount
   });
 });
