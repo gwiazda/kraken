@@ -4,11 +4,11 @@ import { formatDate } from '../../core/dates';
 // and the banner. Wholesale = the product's main gross ÷ (1 + VAT) − discount, net rounded to whole złoty.
 
 import { formatWholePln } from '../../core/numbers';
-import { cappedDiscount, wholesalePrice } from '../../domain/prices';
+import { wholesalePrice } from '../../domain/prices';
 import { formatBagSize, isBagSize } from '../../domain/bagSizes';
 import { dealKey } from '../clients';
 import { isProductDeleted, productDetails, type Product } from '../products';
-import { addDays, bannerText, cleanName, offerFileName, tierText, type Banner, type OfferForm } from './model';
+import { addDays, bannerText, cappedTiers, cleanName, offerFileName, tierText, type Banner, type OfferForm } from './model';
 
 export interface OfferPriceBlock {
   /** "250 g" */
@@ -73,13 +73,10 @@ export function buildOffer(products: readonly Product[], form: OfferForm, vatTen
       return [
         {
           size: formatBagSize(grams),
-          // A product with a highest discount (owner, 2026-12-04): each tier at most that, its label saying so.
+          // A product with a highest discount (owner, 2026-12-04): each tier at most that, the same ones merged.
           rows:
             dealRow(deals.get(dealKey(p.id, grams))) ??
-            tiers.map((tier) => {
-              const own = { ...tier, tenths: cappedDiscount(tier.tenths, p.maxDiscountTenths) };
-              return { label: tierText(own), price: formatWholePln(wholesalePrice(gross, own.tenths, vatTenths).net) };
-            }),
+            cappedTiers(tiers, p.maxDiscountTenths).map((tier) => ({ label: tierText(tier), price: formatWholePln(wholesalePrice(gross, tier.tenths, vatTenths).net) })),
           retail: grams === RETAIL_SIZE ? `Sugerowana cena detaliczna brutto: ${formatWholePln(gross)}` : '',
         },
       ];

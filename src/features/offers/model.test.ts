@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { formatDate } from '../../core/dates';
-import { addDays, bannerText, cleanName, discountText, offerFileName, sizesText, tierText, validateOffer } from './model';
+import { addDays, bannerText, cappedTiers, cleanName, discountText, offerFileName, sizesText, tierText, validateOffer } from './model';
 
 describe('dates and the file name', () => {
   it('adds the two weeks across months and years', () => {
@@ -89,5 +89,25 @@ describe('validateOffer', () => {
     expect(validateOffer({ ...ok, tiers: [] }, true, ['KENIA 1 kg', 'PERU 250 g'])).toEqual({
       tiers: 'Brak ceny dla: KENIA 1 kg, PERU 250 g; nie ma dla nich ceny specjalnej, a żaden rabat nie jest zaznaczony. Zaznacz rabat albo odznacz ten produkt lub wielkość.',
     });
+  });
+});
+
+describe('cappedTiers (owner, 2026-12-04)', () => {
+  const tiers = [
+    { tenths: 150, label: 'Do 10 kg' },
+    { tenths: 250, label: '10–20 kg' },
+    { tenths: 300, label: '20+ kg' },
+  ];
+  it('caps each tier and merges those that end up the same', () => {
+    expect(cappedTiers(tiers, 150)).toEqual([{ tenths: 150, label: '' }]); // all the same: one row, no weight
+    expect(cappedTiers(tiers, 250)).toEqual([
+      { tenths: 150, label: 'Do 10 kg' },
+      { tenths: 250, label: '10–20 kg, 20+ kg' },
+    ]);
+    expect(cappedTiers(tiers, 100)).toEqual([{ tenths: 100, label: '' }]);
+    expect(cappedTiers(tiers, null)).toEqual(tiers);
+    expect(cappedTiers(tiers, 300)).toEqual(tiers);
+    expect(cappedTiers([{ tenths: 150, label: 'Do 10 kg' }], 100)).toEqual([{ tenths: 100, label: 'Do 10 kg' }]); // one tier: its name stays
+    expect(tierText(cappedTiers(tiers, 150)[0]!)).toBe('Rabat -15%:');
   });
 });
