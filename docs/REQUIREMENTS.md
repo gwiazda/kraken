@@ -390,6 +390,11 @@ remembers it and uses it on that client's offers.
 - **Sheet:** a **Special prices** tab (data version 12): `client_id`, `product_id`, `bag_size_g`, `price_net_pln`,
   `retail_gross_pln_at_deal` (the retail price when the deal was set), plus the usual id / times / deleted.
 
+- **Fitting the page** (owner, 2026-12-04: "dynamically fit the offer into the page… big gap at the bottom"): before a
+  second page is started, the offer is tried on one page set tighter, in two steps (less space around and between the
+  cards; then slightly smaller text). Only when even the tightest does not fit, the products flow onto more pages at the
+  template's size, as before. The PDF is exactly the preview.
+
 ---
 
 ## 6. Cost calculation and pricing

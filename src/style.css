@@ -1384,6 +1384,67 @@ details summary {
   white-space: nowrap;
 }
 
+/*
+ * Tighter offers (owner, 2026-12-04: fit the page instead of a big gap): tried before a second page is started
+ * (document.ts DENSITIES). 1: less space around and between the cards; 2: also slightly smaller text.
+ */
+.offer-doc.offer-dense-1 .offer-header,
+.offer-doc.offer-dense-2 .offer-header {
+  margin-bottom: 10px;
+}
+
+.offer-doc.offer-dense-1 .offer-products,
+.offer-doc.offer-dense-2 .offer-products {
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.offer-doc.offer-dense-1 .offer-page-content > * + *,
+.offer-doc.offer-dense-2 .offer-page-content > * + * {
+  margin-top: 12px;
+}
+
+.offer-doc.offer-dense-1 .offer-card,
+.offer-doc.offer-dense-2 .offer-card {
+  padding: 9px 18px;
+  gap: 6px;
+}
+
+.offer-doc.offer-dense-1 .offer-details,
+.offer-doc.offer-dense-2 .offer-details {
+  padding-top: 5px;
+}
+
+.offer-doc.offer-dense-2 .offer-card {
+  padding: 7px 16px;
+}
+
+.offer-doc.offer-dense-2 .offer-details {
+  font-size: 7.5pt;
+  gap: 3px 14px;
+}
+
+.offer-doc.offer-dense-2 .offer-price {
+  font-size: 11pt;
+}
+
+.offer-doc.offer-dense-2 .offer-tier-label,
+.offer-doc.offer-dense-2 .offer-retail {
+  font-size: 7pt;
+}
+
+.offer-doc.offer-dense-2 .offer-retail {
+  margin-top: 3px;
+}
+
+.offer-doc.offer-dense-2 .offer-bean {
+  height: 36px;
+}
+
+.offer-doc.offer-dense-2 .offer-banner {
+  padding: 8px 16px;
+}
+
 .offer-doc .offer-banner {
   margin-top: auto;
   margin-bottom: 10px;

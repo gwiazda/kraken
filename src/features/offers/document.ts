@@ -137,12 +137,26 @@ function fitName(card: HTMLElement): void {
 }
 
 /**
- * Puts the offer into `holder` (which must be on the screen, so sizes can be measured): products go onto a page
- * until it is full, then onto a new one; the banner goes at the bottom of the last page (or onto its own page).
+ * How tightly the cards are set (owner, 2026-12-04: "dynamically fit the offer into the page", not a big gap at the
+ * bottom): the template's size, then less space around and between the cards, then slightly smaller text too.
+ */
+export const DENSITIES = ['', 'offer-dense-1', 'offer-dense-2'] as const;
+
+/**
+ * Puts the offer into `holder` (which must be on the screen, so sizes can be measured). First it tries to fit
+ * everything on one page, set tighter step by step (DENSITIES); only if even the tightest does not fit, the products go
+ * onto a page until it is full, then onto a new one, at the template's size; the banner goes at the bottom of the
+ * last page (or onto its own page).
  */
 export function showOfferPages(holder: HTMLElement, offer: OfferDocument): void {
+  for (const density of DENSITIES) if (layOut(holder, offer, density, true)) return;
+  layOut(holder, offer, '', false);
+}
+
+/** Lays the offer out at one density; `onePage`: everything on one page, true if it fits (else nothing is kept). */
+function layOut(holder: HTMLElement, offer: OfferDocument, density: string, onePage: boolean): boolean {
   const stacked = offer.cards.some((c) => c.blocks.length >= STACKED_FROM_SIZES);
-  const doc = el('div', { class: stacked ? 'offer-doc offer-stacked' : 'offer-doc' });
+  const doc = el('div', { class: ['offer-doc', stacked ? 'offer-stacked' : '', density].filter((c) => c !== '').join(' ') });
   holder.replaceChildren(doc);
   const pages: ReturnType<typeof pageNode>[] = [];
   const newPage = () => {
@@ -152,6 +166,15 @@ export function showOfferPages(holder: HTMLElement, offer: OfferDocument): void 
     return page;
   };
   let current = newPage();
+  if (onePage) {
+    for (const card of offer.cards) {
+      const node = cardNode(card);
+      current.grid.append(node);
+      fitName(node);
+    }
+    current.content.append(bannerNode(offer));
+    return !overflows(current.content);
+  }
   for (const card of offer.cards) {
     const node = cardNode(card);
     current.grid.append(node);
@@ -176,4 +199,5 @@ export function showOfferPages(holder: HTMLElement, offer: OfferDocument): void 
     current.content.append(banner);
   }
   if (pages.length > 1) pages.forEach((p, i) => (p.pageNumber.textContent = `Strona ${i + 1} z ${pages.length}`));
+  return true;
 }
