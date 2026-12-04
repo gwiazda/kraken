@@ -41,3 +41,14 @@ describe('dealRows', () => {
     ]);
   });
 });
+
+describe('dealRows: a product with a highest discount (owner, 2026-12-04)', () => {
+  it('compares with the capped prices, the same ones once, naming the discount it really gets', () => {
+    const three = [{ tenths: 150, name: 'Do 10 kg' }, { tenths: 250, name: '10–20 kg' }, { tenths: 300, name: '20+ kg' }];
+    expect(dealRows([deal(2)], 'C1', [{ ...kenia, maxDiscountTenths: 250 }], three, 230, costs)[0]?.insteadOf.replace(/\s/g, ' ')).toBe('zamiast 41 zł (Do 10 kg) / 36 zł (10–20 kg, 20+ kg, −25 %)');
+    const capped: DealProduct = { ...kenia, maxDiscountTenths: 150 };
+    expect(dealRows([deal(2)], 'C1', [capped], [{ tenths: 150, name: 'Do 10 kg' }, { tenths: 250, name: '10–20 kg' }], 230, costs)[0]?.insteadOf.replace(/\s/g, ' ')).toBe(
+      'zamiast 41 zł (−15 %)', // both tiers end up at −15 %: one price, no repeats
+    );
+  });
+});

@@ -62,7 +62,7 @@ export interface ProductsPageDeps {
 }
 
 /** The text fields of the form; the prices are in the planner. */
-type TextKey = Exclude<keyof ProductForm, (typeof PRICE_FIELDS)[BagSize] | 'status'>;
+type TextKey = Exclude<keyof ProductForm, (typeof PRICE_FIELDS)[BagSize] | 'status' | 'maxDiscount'>;
 
 interface FieldSpec {
   key: TextKey;
@@ -518,6 +518,7 @@ export function showProductsPage(root: HTMLElement, deps: ProductsPageDeps, note
         discounts.map((d) => d.tenths),
         vat,
         costsBySize(made.rows),
+        product.maxDiscountTenths,
       ),
       discounts,
     );
@@ -683,6 +684,24 @@ export function showProductsPage(root: HTMLElement, deps: ProductsPageDeps, note
       statusError,
     );
 
+    // The highest discount (owner, 2026-12-04): e.g. 15, so this product never gets 25 or 30 %; empty: the usual ones.
+    const maxDiscount = el('input', { id: 'product-max-discount', type: 'text', inputmode: 'decimal', autocomplete: 'off', placeholder: 'bez limitu', 'aria-describedby': 'product-max-discount-error' });
+    maxDiscount.value = initial.maxDiscount;
+    const maxDiscountError = el('p', { class: 'field-error', id: 'product-max-discount-error', role: 'alert' });
+    const maxDiscountField = el(
+      'div',
+      { class: 'field' },
+      el(
+        'div',
+        { class: 'label-row' },
+        el('label', { for: maxDiscount.id }, 'Najwyższy rabat (%) '),
+        infoTip('Np. 15: ten produkt dostaje rabat za wagę jak inne, ale nigdy więcej niż 15 % (zamiast 25 czy 30 %). Jego kilogramy nadal liczą się do wagi faktury dla pozostałych produktów. Puste: zwykłe rabaty z „Opakowania i rabaty”. Działa w Sprzedaży, Ofercie i cenach specjalnych.'),
+      ),
+      maxDiscount,
+      el('p', { class: 'field-hint' }, 'Puste: zwykłe rabaty.'),
+      maxDiscountError,
+    );
+
     const banner = el('div', { class: 'form-banner' });
     const label = product ? 'Zapisz zmiany' : 'Zapisz produkt';
     const saveButton = el('button', { type: 'submit', class: 'btn btn-primary' }, label);
@@ -691,7 +710,7 @@ export function showProductsPage(root: HTMLElement, deps: ProductsPageDeps, note
     const readForm = (): ProductForm => {
       const prices = planner.prices();
       const text = Object.fromEntries(TEXT_KEYS.map((key) => [key, inputs[key].value])) as Pick<ProductForm, TextKey>;
-      return { ...text, ...Object.fromEntries(BAG_SIZES_G.map((g) => [PRICE_FIELDS[g], prices[g]])), status: status.value } as ProductForm;
+      return { ...text, ...Object.fromEntries(BAG_SIZES_G.map((g) => [PRICE_FIELDS[g], prices[g]])), status: status.value, maxDiscount: maxDiscount.value } as ProductForm;
     };
 
     const showErrors = (errors: ProductFormErrors) => {
@@ -700,6 +719,8 @@ export function showProductsPage(root: HTMLElement, deps: ProductsPageDeps, note
         inputs[key].setAttribute('aria-invalid', errors[key] ? 'true' : 'false');
       }
       statusError.textContent = errors.status ?? '';
+      maxDiscountError.textContent = errors.maxDiscount ?? '';
+      maxDiscount.setAttribute('aria-invalid', errors.maxDiscount ? 'true' : 'false');
       const first = TEXT_KEYS.find((key) => errors[key]);
       if (first) inputs[first].focus();
       planner.showPriceErrors(Object.fromEntries(BAG_SIZES_G.map((g) => [g, errors[PRICE_FIELDS[g]]])), !first);
@@ -769,7 +790,7 @@ export function showProductsPage(root: HTMLElement, deps: ProductsPageDeps, note
     const formNode = el(
       'form',
       { class: 'lot-form', novalidate: '' },
-      ...SECTIONS.map((section, i) => el('fieldset', { class: 'form-section' }, el('legend', {}, section.title), el('div', { class: 'fields' }, ...section.fields.map(fieldNode), ...(i === 0 ? [statusField] : [])))),
+      ...SECTIONS.map((section, i) => el('fieldset', { class: 'form-section' }, el('legend', {}, section.title), el('div', { class: 'fields' }, ...section.fields.map(fieldNode), ...(i === 0 ? [statusField, maxDiscountField] : [])))),
       planner.node,
       el('div', { class: 'actions' }, saveButton, cancelButton),
     );

@@ -297,3 +297,23 @@ describe('pricesAfterTyping: the 250 g price fills in the bigger bags, never the
     expect(pricesAfterTyping(250, boxes('59', '70', '200'), no250, 230)).toEqual(boxes('59', '70', '200'));
   });
 });
+
+describe('priceRows: a product with a highest discount (owner, 2026-12-04)', () => {
+  it('shows a column above it at the capped price, and says so', () => {
+    const [row] = priceRows({ 250: 5900 }, [150, 250], 230, {}, 150);
+    expect(row?.wholesale.map((c) => [c.main.replace(/\s/g, ' '), c.other.replace(/\s/g, ' ')])).toEqual([
+      ['41 zł', '50,43 zł brutto'],
+      ['41 zł', '50,43 zł brutto · maks. −15 %'],
+    ]);
+  });
+});
+
+describe('compareRows: a product with a highest discount (owner, 2026-12-04)', () => {
+  it('compares it at the capped prices', () => {
+    const entry = { name: 'Indonezja', isPlan: false, beans: [], prices: { 250: 5900 }, maxDiscountTenths: 150 };
+    const [row] = compareRows([entry], 250, [], new Map(), 230, 150, [150, 250]);
+    expect(row?.atDiscounts.map((d) => d.price.replace(/\s/g, ' '))).toEqual(['41 zł', '41 zł']);
+    const [free] = compareRows([{ ...entry, maxDiscountTenths: null }], 250, [], new Map(), 230, 150, [150, 250]);
+    expect(free?.atDiscounts.map((d) => d.price.replace(/\s/g, ' '))).toEqual(['41 zł', '36 zł']);
+  });
+});

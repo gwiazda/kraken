@@ -228,8 +228,8 @@ describe('version 11', () => {
 
   it('adds the position column to the Products tab, agreed on 2026-11-19', () => {
     expect(MIGRATIONS[9]?.steps).toEqual([{ kind: 'add-columns', tab: 'Products', columns: ['position'] }]);
-    // A new sheet gets every column at once, version 14's status too.
-    expect(initialTabs(created).find((t) => t.title === 'Products')?.rows[0]).toEqual([...productsHeader, 'position', 'status']);
+    // A new sheet gets every column at once, version 14's status and version 21's highest discount too.
+    expect(initialTabs(created).find((t) => t.title === 'Products')?.rows[0]).toEqual([...productsHeader, 'position', 'status', 'max_discount_percent']);
   });
 
   it('writes only the new header cell after the last column; every product row stays as it was', async () => {
@@ -426,15 +426,32 @@ describe('version 20', () => {
 
   it("adds the name of a sale's extra invoice line, agreed on 2026-12-01 (19 had already run, so its own version)", () => {
     expect(MIGRATIONS[18]?.steps).toEqual([{ kind: 'add-columns', tab: 'Sales', columns: ['shipping_name'] }]);
-    expect(APP_SCHEMA_VERSION).toBe(20);
   });
 
   it('updates a version 19 sheet with only the header cell; every sale stays as it was', async () => {
     const google = sheetAt(19, [{ title: 'Sales', sheetId: 3, rows: [[...header], [...sale]] }]);
-    const result = await migrateSpreadsheet(googleSheetOps(google), ID, { backup: true, now, migrations: MIGRATIONS, appVersion: APP_SCHEMA_VERSION });
+    const result = await migrateSpreadsheet(googleSheetOps(google), ID, { backup: true, now, migrations: MIGRATIONS.slice(0, 19), appVersion: 20 });
     expect(result).toMatchObject({ fromVersion: 19, toVersion: 20 });
     expect(tab(google, 'Sales')?.rows).toEqual([[...header, 'shipping_name'], sale]);
     expect(tab(google, META_TAB)?.rows[2]).toEqual(['schema_version', '20']);
+  });
+});
+
+describe('version 21', () => {
+  const header = ['id', 'name', 'price_250_gross_pln', 'status', 'created_at', 'updated_at', 'created_by', 'deleted_at'];
+  const product = ['P1', 'KENIA', '59', '', '2026-11-20T10:00:00.000Z', '2026-11-20T10:00:00.000Z', 'owner@example.com', ''];
+
+  it("adds a product's highest discount, agreed on 2026-12-04", () => {
+    expect(MIGRATIONS[19]?.steps).toEqual([{ kind: 'add-columns', tab: 'Products', columns: ['max_discount_percent'] }]);
+    expect(APP_SCHEMA_VERSION).toBe(21);
+  });
+
+  it('updates a version 20 sheet with only the header cell; every product stays as it was (no limit)', async () => {
+    const google = sheetAt(20, [{ title: 'Products', sheetId: 5, rows: [[...header], [...product]] }]);
+    const result = await migrateSpreadsheet(googleSheetOps(google), ID, { backup: true, now, migrations: MIGRATIONS, appVersion: APP_SCHEMA_VERSION });
+    expect(result).toMatchObject({ fromVersion: 20, toVersion: 21 });
+    expect(tab(google, 'Products')?.rows).toEqual([[...header, 'max_discount_percent'], product]);
+    expect(tab(google, META_TAB)?.rows[2]).toEqual(['schema_version', '21']);
   });
 });
 

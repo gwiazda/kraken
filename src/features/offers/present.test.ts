@@ -128,3 +128,25 @@ describe('buildOffer', () => {
     expect(offer.banner).toEqual({ title: '', line: '', note: '' }); // no line about discounts that are not there
   });
 });
+
+describe('buildOffer: a product with a highest discount (owner, 2026-12-04)', () => {
+  it('says it in the banner, unless the owner wrote the banner', () => {
+    const capped = [productFromFieldsForTest('K', { name: 'Kenia', price_250_gross_pln: '59', max_discount_percent: '15' })];
+    expect(buildOffer(capped, form({ productIds: ['K'], sizes: [250] }), 230, 14).banner.note).toContain('* Kenia: najwyżej -15%.');
+    const own = { title: 'T', line: 'L', note: 'mine' };
+    expect(buildOffer(capped, form({ productIds: ['K'], sizes: [250], banner: own }), 230, 14).banner).toEqual(own);
+  });
+
+  it('warns when the highest discount cannot be read', () => {
+    const broken = [productFromFieldsForTest('K', { name: 'Kenia', price_250_gross_pln: '59', max_discount_percent: 'dużo' })];
+    expect(buildOffer(broken, form({ productIds: ['K'], sizes: [250] }), 230, 14).warnings).toEqual(['Nie da się odczytać najwyższego rabatu produktu Kenia, więc w ofercie ma zwykłe rabaty. Popraw go w zakładce Produkty.']);
+  });
+
+  it('caps every tier at it, the same prices in one row', () => {
+    const capped = [productFromFieldsForTest('K', { name: 'Kenia', price_250_gross_pln: '59', max_discount_percent: '15' })];
+    const block = buildOffer(capped, form({ productIds: ['K'], sizes: [250] }), 230, 14).cards[0]?.blocks[0];
+    // 59 zł → 47,97 net; −15 % = 40,77 → 41 zł for every tier
+    // every tier ends up at −15 %: one row, without a weight (owner: no "triplicated values")
+    expect(block?.rows.map((r) => ({ ...r, price: r.price.replace(/\s/g, ' ') }))).toEqual([{ label: 'Rabat -15%:', price: '41 zł' }]);
+  });
+});

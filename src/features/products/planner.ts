@@ -84,7 +84,7 @@ export function createPlanner(
      */
     extra?: {
       discounts: readonly { tenths: number; name: string }[];
-      products: readonly { name: string; beans: readonly BeanForm[]; prices: Readonly<Partial<Record<number, number>>> }[];
+      products: readonly { name: string; beans: readonly BeanForm[]; prices: Readonly<Partial<Record<number, number>>>; maxDiscountTenths?: number | null }[];
     };
   },
 ): Planner {

@@ -6,8 +6,8 @@ import { formatPln, formatWholePln, parseMoney } from '../../core/numbers';
 import { plural } from '../../core/polish';
 import { BAG_SIZES_G, formatBagSize, type BagSize } from '../../domain/bagSizes';
 import { BASE_GRAMS, bagCost, blendPerKg, earningsAt, marginAt, roastedPerKg, scaledPrice, suggestionsFor, type BeanCost } from '../../domain/blend';
-import { marginText } from '../../domain/percent';
-import { grossMarginPercent, grossOf, netOf, roundGrosze, wholesalePrice } from '../../domain/prices';
+import { formatPercent, marginText } from '../../domain/percent';
+import { cappedDiscount, grossMarginPercent, grossOf, netOf, roundGrosze, wholesalePrice } from '../../domain/prices';
 import type { BeanLot } from '../costs';
 import { typedBeanLoss, typedBeanPrice, type BeanForm } from './modelBeans';
 import type { Product } from './model';
@@ -77,6 +77,7 @@ export function priceRows(
   discountTenths: readonly number[],
   vatTenths: number,
   costs: Readonly<Partial<Record<number, number>>> = {},
+  maxDiscountTenths: number | null = null,
 ): PriceRow[] {
   return BAG_SIZES_G.map((grams) => {
     const gross = prices[grams];
@@ -85,9 +86,11 @@ export function priceRows(
     return {
       size: formatBagSize(grams),
       retail: { main: formatWholePln(gross), other: `${money(netOf(gross, vatTenths))} netto`, ...earnCell(netOf(gross, vatTenths), cost) },
+      // A product with a highest discount (owner, 2026-12-04): a column above it shows the capped price, and says so.
       wholesale: discountTenths.map((d) => {
-        const price = wholesalePrice(gross, d, vatTenths);
-        return { main: formatWholePln(price.net), other: `${money(price.gross)} brutto`, ...earnCell(price.net, cost) };
+        const own = cappedDiscount(d, maxDiscountTenths);
+        const price = wholesalePrice(gross, own, vatTenths);
+        return { main: formatWholePln(price.net), other: `${money(price.gross)} brutto${own < d ? ` · maks. −${formatPercent(own)}` : ''}`, ...earnCell(price.net, cost) };
       }),
     };
   });
@@ -368,6 +371,8 @@ export interface CompareEntry {
   readonly isPlan: boolean;
   readonly beans: readonly BeanForm[];
   readonly prices: Readonly<Partial<Record<number, number>>>;
+  /** The product's highest discount (tenths); null or left out: no limit (the plan has none). */
+  readonly maxDiscountTenths?: number | null;
 }
 
 /** One row of the comparison, with what it earns (for sorting). */
@@ -392,7 +397,7 @@ export function compareRow(
   const price = entry.prices[grams];
   const { earned, ...retail } = earnText(price === undefined ? null : netOf(price, vatTenths), cost);
   const atDiscounts = discounts.map((d) => {
-    const net = price === undefined ? null : wholesalePrice(price, d, vatTenths).net;
+    const net = price === undefined ? null : wholesalePrice(price, cappedDiscount(d, entry.maxDiscountTenths ?? null), vatTenths).net;
     return { price: net === null ? '' : formatWholePln(net), ...earnCell(net, cost) };
   });
   const noPrice = price === undefined ? `brak ceny za ${formatBagSize(grams)}` : '';

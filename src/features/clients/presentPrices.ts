@@ -5,7 +5,7 @@
 import { formatPln, formatWholePln } from '../../core/numbers';
 import { formatBagSize } from '../../domain/bagSizes';
 import { formatPercent, marginText } from '../../domain/percent';
-import { grossMarginPercent, netOf, roundGrosze, wholesalePrice } from '../../domain/prices';
+import { cappedTiers, grossMarginPercent, netOf, roundGrosze, wholesalePrice } from '../../domain/prices';
 import { dealUnusable, dealsOf, type DealProduct, type SpecialPrice } from './modelPrices';
 
 export interface DealRow {
@@ -52,7 +52,13 @@ export function dealRows(
         retail === undefined
           ? ''
           : discounts.length > 0
-            ? `zamiast ${discounts.map((d) => `${formatWholePln(wholesalePrice(retail, d.tenths, vatTenths).net)} (${d.name || `−${formatPercent(d.tenths)}`})`).join(' / ')}`
+            ? `zamiast ${cappedTiers(
+                discounts.map((d) => ({ tenths: d.tenths, label: d.name })),
+                product?.maxDiscountTenths ?? null,
+              )
+                // A product with a highest discount (owner, 2026-12-04): capped, the same prices once, with the discount.
+                .map((t) => `${formatWholePln(wholesalePrice(retail, t.tenths, vatTenths).net)} (${t.label && t.capped ? `${t.label}, ` : t.label}${!t.label || t.capped ? `−${formatPercent(t.tenths)}` : ''})`)
+                .join(' / ')}`
             : `zamiast ${formatPln(roundGrosze(netOf(retail, vatTenths)))} (cena detaliczna netto)`;
       const cost = deal.grams === null ? undefined : bagCosts.get(deal.productId)?.[deal.grams];
       let earn = '';

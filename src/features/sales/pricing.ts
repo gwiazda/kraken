@@ -5,6 +5,8 @@
 //   total weight (Packaging & discounts, "od … kg"), rounded to whole złoty, as on a product's page;
 // - the weight counts every bag that is not free, special prices included, all sizes; a sale lighter than the lowest
 //   discount's start (or with no discounts at all) gets no discount: the main price without VAT, in whole złoty;
+// - a product with a highest discount (owner, 2026-12-04) gets the weight's discount but never more; its kilograms
+//   still count for the weight;
 // - free (gratis) bags have no price; samples and own use are never priced.
 // Once the invoice is issued, the saved prices stay (what was invoiced): only a changed or added line is worked out.
 // No Google, no screen.
@@ -12,7 +14,7 @@
 import { moneyText } from '../../core/numbers';
 import { isBagSize } from '../../domain/bagSizes';
 import { percentText } from '../../domain/percent';
-import { wholesalePrice } from '../../domain/prices';
+import { cappedDiscount, wholesalePrice } from '../../domain/prices';
 import { dealKey, offerDeals, type SpecialPrice } from '../clients';
 import { discountForWeight, discountsReady } from '../costs';
 import { isProductDeleted, type Product } from '../products';
@@ -28,6 +30,10 @@ export interface PricingData {
   /** The discounts of Packaging & discounts, lowest first. */
   discounts: readonly { tenths: number; name: string; fromGrams: number | null }[];
   vatTenths: number;
+  /** A product's highest discount (tenths); null or left out: no limit. */
+  maxDiscount?: (productId: string) => number | null;
+  /** True when a product's highest discount cannot be read: its discounted price is not worked out (no full discount). */
+  maxDiscountUnreadable?: (productId: string) => boolean;
 }
 
 /** A line as in the form, already checked (grams and bags read). */
@@ -46,6 +52,8 @@ export type LinePrice =
       readonly kept: boolean;
       /** The product's main gross price for this size now, the starting point (grosze); undefined when it has none. */
       readonly retailGross: number | undefined;
+      /** Only when the product's highest discount made it lower than the sale's: this line's discount (tenths). */
+      readonly cappedTenths?: number;
     }
   | { readonly kind: 'free' }
   | { readonly kind: 'missing'; readonly reason: string };
@@ -91,16 +99,24 @@ export function priceSale(lines: readonly LineToPrice[], data: PricingData, stor
     const saved = keptLines[k];
     if (saved && saved.unitNetGrosze !== null && saved.priceKind !== null) {
       used.add(k);
-      // The starting price is not shown: today's main price may not be the one the invoice was worked out from.
-      return { kind: saved.priceKind, unitNet: saved.unitNetGrosze, totalNet: saved.unitNetGrosze * line.bags, kept: true, retailGross: undefined };
+      // The starting price is not shown: today's main price may not be the one the invoice was worked out from. A
+      // product with a highest discount shows its own (lower) discount next to the kept price.
+      // Marked only when the saved price is the capped one (today's highest discount may not be the invoice's).
+      const own = cappedDiscount(discountTenths ?? 0, data.maxDiscount?.(line.productId) ?? null);
+      const retail = data.retail(line.productId, line.grams);
+      const wasCapped =
+        saved.priceKind === 'discount' && retail !== undefined && own < (discountTenths ?? 0) && wholesalePrice(retail, own, data.vatTenths).net === saved.unitNetGrosze;
+      return { kind: saved.priceKind, unitNet: saved.unitNetGrosze, totalNet: saved.unitNetGrosze * line.bags, kept: true, retailGross: undefined, ...(wasCapped ? { cappedTenths: own } : {}) };
     }
     const retail = data.retail(line.productId, line.grams);
     const special = data.special(line.productId, line.grams);
     if (special !== undefined) return { kind: 'special', unitNet: special, totalNet: special * line.bags, kept: false, retailGross: retail };
     if (retail === undefined) return { kind: 'missing', reason: 'produkt nie ma ceny za tę wielkość (zakładka Produkty)' };
     if (!discountKept && !ready) return { kind: 'missing', reason: 'nie da się dobrać rabatu: ustaw, od ilu kg obowiązuje każdy rabat (Opakowania i rabaty)' };
-    const unitNet = wholesalePrice(retail, discountTenths ?? 0, data.vatTenths).net; // no discount: the main price without VAT
-    return { kind: 'discount', unitNet, totalNet: unitNet * line.bags, kept: false, retailGross: retail };
+    if (data.maxDiscountUnreadable?.(line.productId)) return { kind: 'missing', reason: 'nie da się odczytać najwyższego rabatu produktu (zakładka Produkty)' };
+    const own = cappedDiscount(discountTenths ?? 0, data.maxDiscount?.(line.productId) ?? null);
+    const unitNet = wholesalePrice(retail, own, data.vatTenths).net; // no discount: the main price without VAT
+    return { kind: 'discount', unitNet, totalNet: unitNet * line.bags, kept: false, retailGross: retail, ...(own < (discountTenths ?? 0) ? { cappedTenths: own } : {}) };
   });
   return {
     weightGrams,
@@ -136,6 +152,8 @@ export function pricingDataFrom(
   return {
     clientId,
     retail: (productId, grams) => (isBagSize(grams) ? byId.get(productId)?.prices[grams] : undefined),
+    maxDiscount: (productId) => byId.get(productId)?.maxDiscountTenths ?? null,
+    maxDiscountUnreadable: (productId) => byId.get(productId)?.maxDiscountUnreadable ?? false,
     special: (productId, grams) => special.get(dealKey(productId, grams)),
     discounts: source.discounts,
     vatTenths: source.vatTenths,

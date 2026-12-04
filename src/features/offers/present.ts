@@ -8,7 +8,7 @@ import { wholesalePrice } from '../../domain/prices';
 import { formatBagSize, isBagSize } from '../../domain/bagSizes';
 import { dealKey } from '../clients';
 import { isProductDeleted, productDetails, type Product } from '../products';
-import { addDays, bannerText, cleanName, offerFileName, tierText, type Banner, type OfferForm } from './model';
+import { addDays, bannerText, cappedOfferTiers, cleanName, offerFileName, tierText, type Banner, type OfferForm } from './model';
 
 export interface OfferPriceBlock {
   /** "250 g" */
@@ -61,6 +61,7 @@ export function buildOffer(products: readonly Product[], form: OfferForm, vatTen
   const withoutPrice: string[] = [];
   const cards = ticked.map((p): OfferCard => {
     const missing = sizes.filter((g) => p.prices[g] === undefined);
+    if (p.maxDiscountUnreadable) warnings.push(`Nie da się odczytać najwyższego rabatu produktu ${p.name}, więc w ofercie ma zwykłe rabaty. Popraw go w zakładce Produkty.`);
     if (sizes.length === 0) {
       // nothing to say per product: validateOffer asks to tick a size
     } else if (missing.length === sizes.length) warnings.push(`${p.name} nie ma ceny za ${missing.map(formatBagSize).join(' ani ')}, więc jest pokazany bez cen. Dodaj je w zakładce Produkty.`);
@@ -73,7 +74,10 @@ export function buildOffer(products: readonly Product[], form: OfferForm, vatTen
       return [
         {
           size: formatBagSize(grams),
-          rows: dealRow(deals.get(dealKey(p.id, grams))) ?? tiers.map((tier) => ({ label: tierText(tier), price: formatWholePln(wholesalePrice(gross, tier.tenths, vatTenths).net) })),
+          // A product with a highest discount (owner, 2026-12-04): each tier at most that, the same ones merged.
+          rows:
+            dealRow(deals.get(dealKey(p.id, grams))) ??
+            cappedOfferTiers(tiers, p.maxDiscountTenths).map((tier) => ({ label: tierText(tier), price: formatWholePln(wholesalePrice(gross, tier.tenths, vatTenths).net) })),
           retail: grams === RETAIL_SIZE ? `Sugerowana cena detaliczna brutto: ${formatWholePln(gross)}` : '',
         },
       ];
@@ -89,7 +93,13 @@ export function buildOffer(products: readonly Product[], form: OfferForm, vatTen
     validUntil: formatDate(addDays(form.date, validDays)),
     year: form.date.slice(0, 4),
     cards,
-    banner: form.banner ?? bannerText(tiers, sizes.map(formatBagSize)),
+    banner:
+      form.banner ??
+      bannerText(
+        tiers,
+        sizes.map(formatBagSize),
+        ticked.flatMap((p) => (p.maxDiscountTenths === null ? [] : [{ name: p.name, maxTenths: p.maxDiscountTenths }])),
+      ),
     warnings,
     withoutPrice,
   };
