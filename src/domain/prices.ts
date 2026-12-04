@@ -35,6 +35,26 @@ export const roundToZloty = (amount: number) => roundGrosze(roundGrosze(amount) 
  */
 export const cappedDiscount = (tenths: number, maxTenths: number | null): number => (maxTenths === null ? tenths : Math.min(tenths, maxTenths));
 
+/**
+ * Discount tiers for a product with a highest discount: each at most that, and tiers that end up the same merged into
+ * one (owner, 2026-12-04: no "triplicated values"). All the same: one tier without a name; some: their names joined
+ * ("10–20 kg, 20+ kg"). `tiers` lowest first; `capped` says the tier's discount is lower than its own.
+ */
+export function cappedTiers(tiers: readonly { tenths: number; label: string }[], maxTenths: number | null): { tenths: number; label: string; capped: boolean }[] {
+  if (maxTenths === null) return tiers.map((t) => ({ ...t, capped: false }));
+  const runs: { tenths: number; labels: string[]; capped: boolean }[] = [];
+  for (const tier of tiers) {
+    const tenths = Math.min(tier.tenths, maxTenths);
+    const last = runs[runs.length - 1];
+    if (last && last.tenths === tenths) {
+      last.labels.push(tier.label);
+      last.capped = true;
+    } else runs.push({ tenths, labels: [tier.label], capped: tenths < tier.tenths });
+  }
+  if (runs.length === 1 && tiers.length > 1) return [{ tenths: runs[0]?.tenths ?? 0, label: '', capped: true }];
+  return runs.map((r) => ({ tenths: r.tenths, label: r.labels.filter((l) => l !== '').join(', '), capped: r.capped }));
+}
+
 /** A wholesale price: net rounded to whole złoty (what the customer is offered), and its gross for the invoice. */
 export interface WholesalePrice {
   /** Grosze, a multiple of 100. */

@@ -33,10 +33,18 @@ describe('priceSale (owner, 2026-11-27)', () => {
     expect(priceSale([line('G', 250, 4)], capped).lines[0]).toEqual({ kind: 'discount', unitNet: 3400, totalNet: 13600, kept: false, retailGross: 4900 });
   });
 
-  it("shows the capped discount next to a price kept from an issued invoice", () => {
+  it("shows the capped discount next to a kept price only when that price is the capped one", () => {
     const capped = { ...data(), maxDiscount: (p: string) => (p === 'G' ? 150 : null) };
-    const stored = { sale: { discountTenths: 250, status: 'issued' as const, clientId: 'C1' }, lines: [{ productId: 'G', grams: 250, free: false, unitNetGrosze: 3400, priceKind: 'discount' as const }] };
-    expect(priceSale([line('G', 250, 4)], capped, stored).lines[0]).toEqual({ kind: 'discount', unitNet: 3400, totalNet: 13600, kept: true, retailGross: undefined, cappedTenths: 150 });
+    const stored = (unitNet: number) => ({ sale: { discountTenths: 250, status: 'issued' as const, clientId: 'C1' }, lines: [{ productId: 'G', grams: 250, free: false, unitNetGrosze: unitNet, priceKind: 'discount' as const }] });
+    expect(priceSale([line('G', 250, 4)], capped, stored(3400)).lines[0]).toEqual({ kind: 'discount', unitNet: 3400, totalNet: 13600, kept: true, retailGross: undefined, cappedTenths: 150 });
+    // invoiced at −25 % (30 zł) before the highest discount was set: not marked
+    expect(priceSale([line('G', 250, 4)], capped, stored(3000)).lines[0]).toEqual({ kind: 'discount', unitNet: 3000, totalNet: 12000, kept: true, retailGross: undefined });
+  });
+
+  it('refuses to price a product whose highest discount cannot be read (rather than the full discount)', () => {
+    const p = priceSale([line('G', 250, 4)], { ...data(), maxDiscountUnreadable: (id: string) => id === 'G' });
+    expect(p.lines[0]).toEqual({ kind: 'missing', reason: 'nie da się odczytać najwyższego rabatu produktu (zakładka Produkty)' });
+    expect(p.complete).toBe(false);
   });
 
   it("reads a product's highest discount from Products", () => {

@@ -1393,10 +1393,16 @@ details summary {
   margin-bottom: 10px;
 }
 
-.offer-doc.offer-dense-1 .offer-products,
-.offer-doc.offer-dense-2 .offer-products {
+.offer-doc.offer-dense-1 .offer-page-content > .offer-products,
+.offer-doc.offer-dense-2 .offer-page-content > .offer-products {
   gap: 8px;
   margin-top: 8px;
+}
+
+/* The banner stays at the bottom of the page, as at the template's size. */
+.offer-doc.offer-dense-1 .offer-page-content > .offer-banner,
+.offer-doc.offer-dense-2 .offer-page-content > .offer-banner {
+  margin-top: auto;
 }
 
 .offer-doc.offer-dense-1 .offer-page-content > * + *,
@@ -1438,6 +1444,7 @@ details summary {
 }
 
 .offer-doc.offer-dense-2 .offer-bean {
+  width: 38.5px; /* the logo's own proportions (46 × 43), never stretched */
   height: 36px;
 }
 

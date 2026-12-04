@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { formatDate } from '../../core/dates';
-import { addDays, bannerText, cappedTiers, cleanName, discountText, offerFileName, sizesText, tierText, validateOffer } from './model';
+import { addDays, bannerText, cappedOfferTiers as cappedTiers, cleanName, discountText, offerFileName, sizesText, tierText, validateOffer } from './model';
 
 describe('dates and the file name', () => {
   it('adds the two weeks across months and years', () => {

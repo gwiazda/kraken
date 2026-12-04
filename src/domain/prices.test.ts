@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cappedDiscount, grossOf, netOf, roundGrosze, roundToZloty, wholesalePrice, grossMarginPercent } from './prices';
+import { cappedDiscount, cappedTiers, grossOf, netOf, roundGrosze, roundToZloty, wholesalePrice, grossMarginPercent } from './prices';
 
 describe('VAT and rounding', () => {
   it('adds VAT and rounds half up to the grosz', () => {
@@ -69,5 +69,15 @@ describe('cappedDiscount (owner, 2026-12-04)', () => {
     expect(cappedDiscount(0, 150)).toBe(0); // a small invoice: no discount, as for any product
     expect(cappedDiscount(250, null)).toBe(250);
     expect(cappedDiscount(250, 0)).toBe(0); // "0": never a discount
+  });
+});
+
+describe('cappedTiers (owner, 2026-12-04)', () => {
+  const tiers = [{ tenths: 150, label: 'Do 10 kg' }, { tenths: 250, label: '10–20 kg' }, { tenths: 300, label: '20+ kg' }];
+  it('caps each tier, merges those that end up the same, and says which are capped', () => {
+    expect(cappedTiers(tiers, 150)).toEqual([{ tenths: 150, label: '', capped: true }]);
+    expect(cappedTiers(tiers, 250)).toEqual([{ tenths: 150, label: 'Do 10 kg', capped: false }, { tenths: 250, label: '10–20 kg, 20+ kg', capped: true }]);
+    expect(cappedTiers(tiers, 200)).toEqual([{ tenths: 150, label: 'Do 10 kg', capped: false }, { tenths: 200, label: '10–20 kg, 20+ kg', capped: true }]);
+    expect(cappedTiers(tiers, null)).toEqual(tiers.map((t) => ({ ...t, capped: false })));
   });
 });

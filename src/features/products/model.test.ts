@@ -130,7 +130,7 @@ describe('the product form', () => {
     expect(half.ok && half.fields['max_discount_percent']).toBe('12.5');
     const none = validateProductForm({ ...emptyProductForm(), name: 'Indonezja', maxDiscount: '' });
     expect(none.ok && none.fields['max_discount_percent']).toBe('');
-    for (const typed of ['abc', '100', '0,15']) {
+    for (const typed of ['abc', '100', '0,15', '0']) {
       const bad = validateProductForm({ ...emptyProductForm(), name: 'Indonezja', maxDiscount: typed });
       expect(bad.ok ? '' : bad.errors.maxDiscount).toContain('najwyższy rabat');
     }

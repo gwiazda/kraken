@@ -307,3 +307,13 @@ describe('priceRows: a product with a highest discount (owner, 2026-12-04)', () 
     ]);
   });
 });
+
+describe('compareRows: a product with a highest discount (owner, 2026-12-04)', () => {
+  it('compares it at the capped prices', () => {
+    const entry = { name: 'Indonezja', isPlan: false, beans: [], prices: { 250: 5900 }, maxDiscountTenths: 150 };
+    const [row] = compareRows([entry], 250, [], new Map(), 230, 150, [150, 250]);
+    expect(row?.atDiscounts.map((d) => d.price.replace(/\s/g, ' '))).toEqual(['41 zł', '41 zł']);
+    const [free] = compareRows([{ ...entry, maxDiscountTenths: null }], 250, [], new Map(), 230, 150, [150, 250]);
+    expect(free?.atDiscounts.map((d) => d.price.replace(/\s/g, ' '))).toEqual(['41 zł', '36 zł']);
+  });
+});

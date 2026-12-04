@@ -74,6 +74,8 @@ export interface Product {
    * but never more; null for no limit (also when the cell cannot be read, with a problem).
    */
   readonly maxDiscountTenths: number | null;
+  /** True when that cell has something Kraken cannot read: Sales then does not price the product at a discount. */
+  readonly maxDiscountUnreadable: boolean;
   /** Cells Kraken could not read, one sentence each. */
   readonly problems: readonly string[];
   readonly deletedAt: string;
@@ -98,7 +100,7 @@ export function productFromFields(fields: Fields, row: number): Product {
   if (status === null) problems.push(`Nie da się odczytać statusu „${statusCell}” (${name || `wiersz ${row}`}), więc produkt nie trafia do oferty. Wybierz status w produkcie.`);
   const maxCell = text(fields, 'max_discount_percent');
   const max = percentFromCell(maxCell);
-  if (max === undefined) problems.push(`Nie da się odczytać najwyższego rabatu „${maxCell}” (${name || `wiersz ${row}`}), więc produkt dostaje zwykłe rabaty. Popraw go w produkcie.`);
+  if (max === undefined) problems.push(`Nie da się odczytać najwyższego rabatu „${maxCell}” (${name || `wiersz ${row}`}), więc w Sprzedaży ten produkt nie dostaje ceny z rabatem. Popraw go w produkcie.`);
   return {
     id: text(fields, 'id'),
     row,
@@ -114,6 +116,7 @@ export function productFromFields(fields: Fields, row: number): Product {
     position: positionOf(text(fields, 'position')),
     status,
     maxDiscountTenths: typeof max === 'number' ? max : null,
+    maxDiscountUnreadable: max === undefined,
     problems,
     deletedAt: text(fields, 'deleted_at'),
     source: fields,
@@ -297,7 +300,7 @@ export function validateProductForm(form: ProductForm): { ok: true; fields: Reco
   if ((PRODUCT_STATUSES as readonly string[]).includes(form.status)) fields['status'] = STATUS_CELLS[form.status as ProductStatus];
   else if (form.status !== KEEP_STATUS) errors.status = 'Wybierz status.'; // KEEP_STATUS: the cell is not written
   const max = percentFromCell(form.maxDiscount.trim());
-  if (max === undefined) errors.maxDiscount = 'Wpisz najwyższy rabat w procentach, np. 15 (od 1 do 99), albo zostaw puste: wtedy zwykłe rabaty.';
+  if (max === undefined || max === 0) errors.maxDiscount = 'Wpisz najwyższy rabat w procentach, np. 15 (od 1 do 99), albo zostaw puste: wtedy zwykłe rabaty.';
   else fields['max_discount_percent'] = max === null ? '' : percentText(max);
   return Object.keys(errors).length > 0 ? { ok: false, errors } : { ok: true, fields };
 }

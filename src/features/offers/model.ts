@@ -2,6 +2,7 @@
 // with ticked products, bag sizes and discounts, saved as a PDF with Chrome's "Save as PDF". The offer is in Polish
 // (for Polish customers), like Kraken's screens. Pure: no Google, no screen.
 
+import { cappedTiers } from '../../domain/prices';
 import { formatDate, isValidDate } from '../../core/dates';
 import { plural } from '../../core/polish';
 
@@ -80,23 +81,8 @@ export function discountText(tenths: number): string {
 /** The line next to a wholesale price: "Do 10 kg (-15%):" or "Rabat -20%:". */
 export const tierText = (tier: Tier) => (tier.label ? `${tier.label} (${discountText(tier.tenths)}):` : `Rabat ${discountText(tier.tenths)}:`);
 
-/**
- * The tiers for a product with a highest discount (owner, 2026-12-04): each at most that, and tiers that end up the
- * same merged into one row (owner: "triplicated values"), so the offer never shows the same price twice. All tiers the
- * same: one row without a weight ("Rabat -15%"); some: their names together ("10–20 kg, 20+ kg"). `tiers` lowest first.
- */
-export function cappedTiers(tiers: readonly Tier[], maxTenths: number | null): Tier[] {
-  if (maxTenths === null) return [...tiers];
-  const runs: { tenths: number; labels: string[] }[] = [];
-  for (const tier of tiers) {
-    const tenths = Math.min(tier.tenths, maxTenths);
-    const last = runs[runs.length - 1];
-    if (last && last.tenths === tenths) last.labels.push(tier.label);
-    else runs.push({ tenths, labels: [tier.label] });
-  }
-  if (runs.length === 1 && tiers.length > 1) return [{ tenths: runs[0]?.tenths ?? 0, label: '' }];
-  return runs.map((r) => ({ tenths: r.tenths, label: r.labels.filter((l) => l !== '').join(', ') }));
-}
+/** The Offer's tiers for a product with a highest discount (shared rule: domain/prices.ts cappedTiers). */
+export const cappedOfferTiers = (tiers: readonly Tier[], maxTenths: number | null): Tier[] => cappedTiers(tiers, maxTenths).map(({ tenths, label }) => ({ tenths, label }));
 
 /** "250 g", "250 g i 1 kg", "250 g, 500 g i 1 kg" */
 export function sizesText(labels: readonly string[]): string {
