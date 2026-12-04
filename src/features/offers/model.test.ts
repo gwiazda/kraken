@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { formatDate } from '../../core/dates';
-import { addDays, bannerText, cappedOfferTiers as cappedTiers, cleanName, discountText, offerFileName, sizesText, tierText, validateOffer } from './model';
+import { addDays, bannerText, cappedNote, cappedOfferTiers as cappedTiers, cleanName, discountText, offerFileName, sizesText, tierText, validateOffer } from './model';
 
 describe('dates and the file name', () => {
   it('adds the two weeks across months and years', () => {
@@ -109,5 +109,28 @@ describe('cappedTiers (owner, 2026-12-04)', () => {
     expect(cappedTiers(tiers, 300)).toEqual(tiers);
     expect(cappedTiers([{ tenths: 150, label: 'Do 10 kg' }], 100)).toEqual([{ tenths: 100, label: 'Do 10 kg' }]); // one tier: its name stays
     expect(tierText(cappedTiers(tiers, 150)[0]!)).toBe('Rabat -15%:');
+  });
+});
+
+describe('the banner and a highest discount (owner, 2026-12-04)', () => {
+  const tiers = [
+    { tenths: 150, label: 'Do 10 kg' },
+    { tenths: 250, label: '10–20 kg' },
+    { tenths: 300, label: '20+ kg' },
+  ];
+  it('says which products get less than the offer\'s highest discount, the same together', () => {
+    expect(cappedNote([{ name: 'INDONEZJA', maxTenths: 150 }], tiers)).toBe('* INDONEZJA: najwyżej -15%.');
+    expect(cappedNote([{ name: 'KOLUMBIA', maxTenths: 200 }, { name: 'INDONEZJA', maxTenths: 150 }, { name: 'ETIOPIA', maxTenths: 150 }], tiers)).toBe(
+      '* INDONEZJA, ETIOPIA: najwyżej -15%; KOLUMBIA: najwyżej -20%.',
+    );
+    expect(cappedNote([{ name: 'INDONEZJA', maxTenths: 300 }], tiers)).toBe(''); // not below the highest: nothing to say
+    expect(cappedNote([{ name: 'INDONEZJA', maxTenths: 150 }], [{ tenths: 150, label: 'Do 10 kg' }])).toBe('');
+  });
+
+  it('puts it in the small print, after the usual sentence', () => {
+    const banner = bannerText(tiers, ['250 g', '1 kg'], [{ name: 'INDONEZJA', maxTenths: 150 }]);
+    expect(banner.note.endsWith('\n* INDONEZJA: najwyżej -15%.')).toBe(true); // its own line
+    expect(banner.note.startsWith('* Wysokość rabatu')).toBe(true);
+    expect(bannerText(tiers, ['250 g'], []).note).not.toContain('najwyżej');
   });
 });

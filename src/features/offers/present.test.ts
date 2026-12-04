@@ -130,6 +130,13 @@ describe('buildOffer', () => {
 });
 
 describe('buildOffer: a product with a highest discount (owner, 2026-12-04)', () => {
+  it('says it in the banner, unless the owner wrote the banner', () => {
+    const capped = [productFromFieldsForTest('K', { name: 'Kenia', price_250_gross_pln: '59', max_discount_percent: '15' })];
+    expect(buildOffer(capped, form({ productIds: ['K'], sizes: [250] }), 230, 14).banner.note).toContain('* Kenia: najwyżej -15%.');
+    const own = { title: 'T', line: 'L', note: 'mine' };
+    expect(buildOffer(capped, form({ productIds: ['K'], sizes: [250], banner: own }), 230, 14).banner).toEqual(own);
+  });
+
   it('warns when the highest discount cannot be read', () => {
     const broken = [productFromFieldsForTest('K', { name: 'Kenia', price_250_gross_pln: '59', max_discount_percent: 'dużo' })];
     expect(buildOffer(broken, form({ productIds: ['K'], sizes: [250] }), 230, 14).warnings).toEqual(['Nie da się odczytać najwyższego rabatu produktu Kenia, więc w ofercie ma zwykłe rabaty. Popraw go w zakładce Produkty.']);

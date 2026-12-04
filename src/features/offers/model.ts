@@ -99,15 +99,31 @@ function discountNote(sizeLabels: readonly string[]): string {
   return `* Wysokość rabatu zależy od łącznej wagi kawy na jednej fakturze. W ramach faktury można dowolnie łączyć rodzaje ziaren${sizes}.`;
 }
 
-/** The yellow banner at the bottom of the offer. The discount is counted per invoice (owner, 2026-11-21; was per month). */
-export function bannerText(tiers: readonly Tier[], sizeLabels: readonly string[]): Banner {
+/**
+ * The products whose highest discount is below the offer's highest (owner, 2026-12-04: said in the banner, so its
+ * "20+ kg: -30%" is never read as theirs): "* INDONEZJA: najwyżej -15%.", the same highest together, lowest first.
+ */
+export function cappedNote(capped: readonly { name: string; maxTenths: number }[], tiers: readonly Tier[]): string {
+  const top = Math.max(0, ...tiers.map((t) => t.tenths));
+  const below = capped.filter((c) => c.maxTenths < top);
+  if (below.length === 0) return '';
+  const groups = [...new Set(below.map((c) => c.maxTenths))].sort((a, b) => a - b);
+  return `* ${groups.map((tenths) => `${below.filter((c) => c.maxTenths === tenths).map((c) => c.name).join(', ')}: najwyżej ${discountText(tenths)}`).join('; ')}.`;
+}
+
+/**
+ * The yellow banner at the bottom of the offer. The discount is counted per invoice (owner, 2026-11-21; was per month).
+ * `capped`: the ticked products with a highest discount, said in the small print.
+ */
+export function bannerText(tiers: readonly Tier[], sizeLabels: readonly string[], capped: readonly { name: string; maxTenths: number }[] = []): Banner {
   // Only a client's special prices (no discount ticked): no "Ceny netto B2B" line about discounts.
   if (tiers.length === 0) return { title: '', line: '', note: '' };
   const sorted = [...tiers].sort((a, b) => a.tenths - b.tenths);
+  const note = [sorted.some((t) => t.label) ? discountNote(sizeLabels) : '', cappedNote(capped, sorted)].filter((t) => t !== '').join('\n'); // each on its own line
   return {
     title: 'Ceny netto B2B:',
     line: sorted.map((t) => (t.label ? `${t.label}: ${discountText(t.tenths)}` : `Rabat: ${discountText(t.tenths)}`)).join(' | '),
-    note: sorted.some((t) => t.label) ? discountNote(sizeLabels) : '',
+    note,
   };
 }
 

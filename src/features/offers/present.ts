@@ -93,7 +93,13 @@ export function buildOffer(products: readonly Product[], form: OfferForm, vatTen
     validUntil: formatDate(addDays(form.date, validDays)),
     year: form.date.slice(0, 4),
     cards,
-    banner: form.banner ?? bannerText(tiers, sizes.map(formatBagSize)),
+    banner:
+      form.banner ??
+      bannerText(
+        tiers,
+        sizes.map(formatBagSize),
+        ticked.flatMap((p) => (p.maxDiscountTenths === null ? [] : [{ name: p.name, maxTenths: p.maxDiscountTenths }])),
+      ),
     warnings,
     withoutPrice,
   };

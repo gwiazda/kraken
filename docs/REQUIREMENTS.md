@@ -404,7 +404,8 @@ data version 21, `max_discount_percent` on Products): "Najwyższy rabat (%)" in 
 The product gets the discount for the invoice's weight as any other, but never more than that (a cap, not a fixed
 discount: a small invoice still gets the lower tiers' discount or none). Its kilograms still count for the weight
 that sets the other products' discount. Applied everywhere a discount is: a sale's prices (the line shows "−15 %
-(najwyższy dla produktu)"), the Offer (every tier at most that; tiers that end up the same are one row, owner 2026-12-04: no "triplicated
+(najwyższy dla produktu)"), the Offer (its banner's small print adds a line, owner 2026-12-04, unless the owner wrote the banner: "* INDONEZJA:
+najwyżej -15%.", products with the same highest together; every tier at most that; tiers that end up the same are one row, owner 2026-12-04: no "triplicated
 values": all the same → "Rabat -15%", some → their names together, e.g. "10–20 kg, 20+ kg (-25%)"), a
 product's price table and the Planner's comparison (a column above it at the capped price, "maks. −15 %"), and the
 "zamiast …" of a client's special prices. An issued invoice keeps its saved prices as always.

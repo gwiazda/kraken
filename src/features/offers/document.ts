@@ -96,7 +96,8 @@ function cardNode(card: OfferCard): HTMLElement {
 function bannerNode(offer: OfferDocument): HTMLElement {
   const { title, line, note } = offer.banner;
   const parts: Node[] = [title, line].filter((t) => t).map((t) => el('span', { class: 'offer-banner-line' }, t));
-  if (note) parts.push(el('span', { class: 'offer-banner-line offer-banner-note' }, note));
+  // The small print, one line each (e.g. the products with a highest discount under the usual sentence).
+  for (const text of note.split('\n').map((t) => t.trim()).filter((t) => t !== '')) parts.push(el('span', { class: 'offer-banner-line offer-banner-note' }, text));
   return el('div', { class: 'offer-banner' }, ...parts);
 }
 
