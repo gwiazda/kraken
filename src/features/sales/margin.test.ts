@@ -15,7 +15,8 @@ describe('costLookup', () => {
     const lookup = costLookup(new Map([['K', { 250: 2414.7 }]]));
     expect(lookup('K', 250)).toBe(2415);
     expect(lookup('K', 1000)).toBeUndefined();
-    expect(lookup('K', 150)).toBeUndefined(); // not a bag size
+    expect(lookup('K', 500)).toBeUndefined(); // not worked out
+    expect(costLookup(new Map([['K', { 100: 1055.9 }]]))('K', 100)).toBe(1056); // a free 100 g bag
   });
 });
 
@@ -56,6 +57,13 @@ describe('saleEarnings', () => {
     const lines = [line({ unit_cost_pln: '18.42' }), line({ product_id: 'B', bags: '1', free: 'yes', unit_price_net_pln: '', unit_cost_pln: '20' })];
     // 4 × 41 = 164 zł net; cost 4 × 18,42 + 20 = 93,68 zł; earned 70,32 zł; margin 70,32 / 164 = 42,9 % → 43 %
     expect(saleEarnings(sale({ shipping_net_pln: '12.2' }), lines, costOf)).toEqual({ net: 16400, cost: 9368, earned: 7032, margin: 43, estimated: false });
+  });
+
+  it('counts a free 100 g bag at its cost (owner, 2026-12-10)', () => {
+    const small = costLookup(new Map([['K', { 250: 1842, 100: 900 }]]));
+    const lines = [line({ unit_cost_pln: '18.42' }), line({ bag_size_g: '100', bags: '2', free: 'yes', unit_price_net_pln: '', unit_cost_pln: '' })];
+    // 164 zł net; cost 4 × 18,42 + 2 × 9,00 = 91,68 zł; estimated (the free bag had no saved cost).
+    expect(saleEarnings(sale(), lines, small)).toEqual({ net: 16400, cost: 9168, earned: 7232, margin: 44, estimated: true });
   });
 
   it("uses today's cost for a line saved without one, and says it is an estimate", () => {

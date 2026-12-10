@@ -289,11 +289,15 @@ would need a large extra library, so Kraken reads the JSON files instead (same d
   2026-11-28: only there, not in the list; read from Fakturownia each visit, not stored), and says when Fakturownia no
   longer has it ("nie ma jej w Fakturowni", e.g. deleted there), leaving the owner to set the sale back to "Faktura do
   wystawienia" or delete it.
+- **Smaller free bags (owner, 2026-12-10):** a free (gratis) bag of a sale may also be **100 g or 150 g**; those sizes
+  appear in a line's size list only once "gratis" is ticked (unticking puts the line back on 250 g). Never sold, so
+  no price; not on the invoice and not in the invoice's weight, like every free bag. Own use stays in the bag sizes.
 - **Margin on each invoice** (labelled "Marża brutto" everywhere, owner 2026-12-01: zł and %; owner, 2026-12-01: "how much margin we have on it and how much złoty we earned"; data
   version 19, `unit_cost_pln` on Sale lines): each line's cost of one bag (Products' cost: beans with the roast loss,
   and packaging) is worked out and saved with the sale, like the prices, and kept once the invoice is issued (a later,
   pricier delivery never changes an invoice already made). Earned = net price − cost of every bag, free bags included
-  (they cost coffee and earn nothing); margin = earned ÷ net, whole percent (the gross margin, "marża brutto", as in
+  (they cost coffee and earn nothing; a free 100 g or 150 g bag costs its coffee plus the 250 g packaging, owner
+  2026-12-10); margin = earned ÷ net, whole percent (the gross margin, "marża brutto", as in
   Products: before other costs such as roasting energy or time; all amounts net of VAT); shipping is not counted. A sale saved
   before costs were saved (and the imported invoices) uses today's cost, shown with "≈". Shown on a sale's page (live,
   with an ⓘ), on the invoice check screen, in a "Marża brutto" column of the Sales list, on a client's page (per sale and in

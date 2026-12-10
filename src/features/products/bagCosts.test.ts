@@ -36,6 +36,9 @@ describe('loadProductsWithCosts (in-memory Google)', () => {
     });
     // 77 zł ÷ 0,85 = 90,588 zł per kg roasted; 250 g = 22,647 zł; with 1,50 zł packaging 24,147 zł.
     expect(Math.round(found.bagCosts.get(kenia.id)?.[250] ?? 0)).toBe(2415);
+    // A free 100 g bag: 22,647 × 100 / 250 = 9,059 zł of coffee + 1,50 zł packaging (as for 250 g).
+    expect(Math.round(found.bagCosts.get(kenia.id)?.[100] ?? 0)).toBe(1056);
+    expect(Math.round(found.bagCosts.get(kenia.id)?.[150] ?? 0)).toBe(1509);
     expect(found.bagCosts.get(kenia.id)?.[1000]).toBeUndefined(); // no packaging for 1 kg: cannot be worked out
     expect(found.bagCosts.has(old.id)).toBe(false);
     expect(found.products.map((p) => p.name)).toEqual(['KENIA', 'OLD']);

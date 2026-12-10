@@ -61,6 +61,15 @@ export function bagCost(blendPerKgGrosze: number, grams: number, packagingGrosze
   return { coffee, packaging: packagingGrosze, total: packagingGrosze === null ? null : coffee + packagingGrosze };
 }
 
+/**
+ * The cost of a smaller free bag (100 g, 150 g), from the 250 g bag's cost and packaging: the coffee by weight plus
+ * the same packaging (owner, 2026-12-10). E.g. 250 g costs 24,15 zł with 1,50 zł packaging: 100 g costs
+ * 22,65 × 100 / 250 + 1,50 = 10,56 zł. Grosze, not rounded.
+ */
+export function smallBagCost(cost250Grosze: number, packaging250Grosze: number, grams: number): number {
+  return ((cost250Grosze - packaging250Grosze) * grams) / 250 + packaging250Grosze;
+}
+
 /** Earnings per bag at a gross price: the price without VAT, minus the cost of the bag (grosze, may be negative). */
 export const earningsAt = (grossGrosze: number, costGrosze: number, vatTenths: number) => netOf(grossGrosze, vatTenths) - costGrosze;
 

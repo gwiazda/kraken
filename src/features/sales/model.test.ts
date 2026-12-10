@@ -4,7 +4,9 @@ import {
   defaultGrams,
   emptyLine,
   isSampleSize,
+  fitSize,
   linesForKind,
+  sizesFor,
   emptySaleForm,
   formFromSale,
   lineSizeProblems,
@@ -133,14 +135,29 @@ describe('validateSale', () => {
   it('names lines of a sale or own use that are not a bag size (only samples can be any amount)', () => {
     const sales = [sale(2), sale(3, { kind: 'sample', invoice_status: '' })];
     const lines = [line(4, { sale_id: 'S2', bag_size_g: '300' }), line(5, { sale_id: 'S3', bag_size_g: '150' }), line(6, { sale_id: 'S2', bag_size_g: '250' }), line(7, { sale_id: 'S9', bag_size_g: '300' })];
-    expect(lineSizeProblems(sales, lines)).toEqual(['Wiersz 4 zakładki „Sale lines” ma 300 g, a dowolną gramaturę mogą mieć tylko próbki: otwórz wpis i wybierz wielkość torebki.']);
+    expect(lineSizeProblems(sales, lines)).toEqual(['Wiersz 4 zakładki „Sale lines” ma 300 g, a dowolną gramaturę mogą mieć tylko próbki (a 100 i 150 g gratisy sprzedaży): otwórz wpis i wybierz wielkość torebki.']);
+  });
+
+  it('takes a free bag of a sale in 100 g or 150 g too (owner, 2026-12-10), but no other amount, and not for own use', () => {
+    const free = (grams: string) => ({ productId: 'P1', grams, bags: '2', free: true });
+    expect(validateSale(form({ kind: 'sale', lines: [free('100')] }), ['C1'], ['P1'])).toMatchObject({ ok: true, lines: [{ bag_size_g: '100', bags: '2', free: 'yes' }] });
+    expect(validateSale(form({ kind: 'sale', lines: [free('150')] }), ['C1'], ['P1'])).toMatchObject({ ok: true, lines: [{ bag_size_g: '150', free: 'yes' }] });
+    expect(validateSale(form({ kind: 'sale', lines: [free('120')] }), ['C1'], ['P1'])).toMatchObject({ ok: false, errors: { line: ['Pozycja 1: wybierz wielkość torebki.'] } });
+    expect(validateSale(form({ kind: 'own_use', lines: [free('100')] }), ['C1'], ['P1'])).toMatchObject({ ok: false, errors: { line: ['Pozycja 1: wybierz wielkość torebki.'] } });
+    const sales = [sale(2), sale(3, { kind: 'own_use', invoice_status: '' })];
+    const lines = [line(4, { sale_id: 'S2', bag_size_g: '100', free: 'yes' }), line(5, { sale_id: 'S2', bag_size_g: '150' }), line(6, { sale_id: 'S3', bag_size_g: '100', free: 'yes' })];
+    expect(lineSizeProblems(sales, lines)).toEqual([
+      'Wiersz 5 zakładki „Sale lines” ma 150 g, a dowolną gramaturę mogą mieć tylko próbki (a 100 i 150 g gratisy sprzedaży): otwórz wpis i wybierz wielkość torebki.',
+      'Wiersz 6 zakładki „Sale lines” ma 100 g, a dowolną gramaturę mogą mieć tylko próbki: otwórz wpis i wybierz wielkość torebki.', // own use: no gratis note
+    ]);
   });
 
   it('takes any amount in grams for a sample (e.g. 150 g), but only the bag sizes for a sale or own use', () => {
     const lines = [{ productId: 'P1', grams: '150', bags: '1', free: false }];
     expect(validateSale(form({ kind: 'sample', lines }), ['C1'], ['P1'])).toMatchObject({ ok: true, lines: [{ bag_size_g: '150', bags: '1' }] });
-    expect(validateSale(form({ kind: 'sale', lines }), ['C1'], ['P1'])).toMatchObject({ ok: false, errors: { line: ['Pozycja 1: wybierz wielkość torebki.'] } });
+    expect(validateSale(form({ kind: 'sale', lines }), ['C1'], ['P1'])).toMatchObject({ ok: false, errors: { line: ['Pozycja 1: wybierz wielkość torebki (100 i 150 g tylko dla gratisu).'] } });
     expect(validateSale(form({ kind: 'own_use', lines }), ['C1'], ['P1'])).toMatchObject({ ok: false, errors: { line: ['Pozycja 1: wybierz wielkość torebki.'] } });
+    expect(validateSale(form({ kind: 'sale', lines: [{ ...lines[0]!, grams: '300' }] }), ['C1'], ['P1'])).toMatchObject({ ok: false, errors: { line: ['Pozycja 1: wybierz wielkość torebki.'] } });
     for (const grams of ['0', '12.5', '6000', '']) {
       expect(validateSale(form({ kind: 'sample', lines: [{ ...lines[0]!, grams }] }), ['C1'], ['P1'])).toMatchObject({ ok: false, errors: { line: ['Pozycja 1: wpisz gramaturę w gramach (od 1 do 5000).'] } });
     }
@@ -248,6 +265,27 @@ describe('sample sizes (owner, 2026-11-24)', () => {
     expect(linesForKind(lines, 'sale', 'own_use').map((l) => l.grams)).toEqual(['250', '1000']);
     expect(lines[0]?.grams).toBe('250'); // the old lines are not changed
     expect(linesForKind(sample, 'sample', 'sample')).toBe(sample);
+  });
+
+  it('a free 100 g or 150 g bag keeps its size from sale to sample and back; for own use it becomes 250 g', () => {
+    const lines = ['100', '150', '250'].map((grams) => ({ ...emptyLine('sale'), grams, free: true }));
+    const sample = linesForKind(lines, 'sale', 'sample');
+    expect(sample.map((l) => l.grams)).toEqual(['100', '150', '250']);
+    expect(linesForKind(sample, 'sample', 'sale').map((l) => l.grams)).toEqual(['100', '150', '250']);
+    expect(linesForKind(lines, 'sale', 'own_use').map((l) => l.grams)).toEqual(['250', '250', '250']);
+  });
+
+  it('offers 100 g and 150 g only for a free bag of a sale, and moves a line its entry cannot have to 250 g', () => {
+    expect(sizesFor('sale', true)).toEqual([100, 150, 250, 500, 1000]);
+    expect(sizesFor('sale', false)).toEqual([250, 500, 1000]);
+    expect(sizesFor('own_use', true)).toEqual([250, 500, 1000]);
+    const small = { ...emptyLine('sale'), grams: '100', free: true };
+    expect(fitSize(small, 'sale')).toBe(small);
+    expect(fitSize({ ...small, free: false }, 'sale').grams).toBe('250'); // "gratis" unticked
+    expect(fitSize(small, 'own_use').grams).toBe('250'); // a saved sale becoming own use
+    expect(fitSize(small, 'sample')).toBe(small);
+    const big = { ...small, grams: '1000', free: false };
+    expect(fitSize(big, 'own_use')).toBe(big);
   });
 
   it('a sample amount that is no bag size becomes 250 g for a sale (never a blank size)', () => {

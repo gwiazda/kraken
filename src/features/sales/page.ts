@@ -8,7 +8,7 @@ import { formatDate, localDate } from '../../core/dates';
 import type { Fakturownia, FakturowniaRole, InvoiceState, IssuedInvoice } from '../../core/fakturownia';
 import { formatPln, formatWholePln, parseMoney } from '../../core/numbers';
 import { formatPercent } from '../../domain/percent';
-import { BAG_SIZES_G, formatBagSize } from '../../domain/bagSizes';
+import { formatBagSize } from '../../domain/bagSizes';
 import { busy, button, cardTable, clickableRow, el, infoTip, message } from '../../ui/dom';
 import { googleErrorNodes } from '../../ui/googleErrors';
 import { isClientDeleted, sortClients, type Client, type ClientsRepository, type SpecialPrice, type SpecialPricesRepository } from '../clients';
@@ -31,7 +31,9 @@ import {
   isDeleted,
   isSampleSize,
   lineSizeProblems,
+  fitSize,
   linesForKind,
+  sizesFor,
   linesOf,
   choosableIds,
   saleEditFields,
@@ -646,7 +648,9 @@ export function showSalesPage(root: HTMLElement, deps: SalesPageDeps, note?: str
       kindHolder.replaceChildren(
         ...(['sale', 'sample', 'own_use'] as SaleKind[]).map((k) => {
           const b = button(KIND_LABELS[k], () => {
-            if (!sale) form.lines = linesForKind(form.lines, form.kind, k); // a new entry: 250 g ↔ 150 g for a sample
+            // A new entry: 250 g ↔ 150 g for a sample. A saved one keeps its sizes, except one the new kind cannot have
+            // (a free 100 g bag of a sale becoming own use goes to 250 g, never a blank size).
+            form.lines = sale ? form.lines.map((l) => fitSize(l, k)) : linesForKind(form.lines, form.kind, k);
             form.kind = k;
             renderKind();
             renderWho();
@@ -738,9 +742,10 @@ export function showSalesPage(root: HTMLElement, deps: SalesPageDeps, note?: str
         for (const p of activeProducts) product.append(el('option', { value: p.id }, p.name));
         if (line.productId && !activeProducts.some((p) => p.id === line.productId)) product.append(el('option', { value: line.productId }, `${productName(line.productId) ?? '?'} (usunięty)`));
         product.value = line.productId;
-        // A sale or own use is one of the bag sizes; a sample has its own sizes or any amount (sampleSize).
+        // A sale or own use is one of the bag sizes; a sample has its own sizes or any amount (sampleSize). A free bag
+        // of a sale may also be 100 g or 150 g (owner, 2026-12-10: only once "gratis" is ticked).
         const bagSize = () => {
-          const size = el('select', { 'aria-label': `Pozycja ${i + 1}: wielkość torebki` }, ...BAG_SIZES_G.map((g) => el('option', { value: String(g) }, formatBagSize(g))));
+          const size = el('select', { 'aria-label': `Pozycja ${i + 1}: wielkość torebki` }, ...sizesFor(form.kind, line.free).map((g) => el('option', { value: String(g) }, formatBagSize(g))));
           size.value = line.grams;
           size.addEventListener('change', () => {
             line.grams = size.value;
@@ -762,7 +767,9 @@ export function showSalesPage(root: HTMLElement, deps: SalesPageDeps, note?: str
         });
         free.addEventListener('change', () => {
           line.free = free.checked;
-          showTotal();
+          line.grams = fitSize(line, form.kind).grams; // unticked: 100 g and 150 g are only for a free bag, so 250 g
+          renderLines(); // the size list follows the tick
+          linesHolder.querySelector<HTMLInputElement>(`input[aria-label="Pozycja ${i + 1}: gratis"]`)?.focus();
         });
         const remove = button(
           'Usuń',
@@ -796,7 +803,16 @@ export function showSalesPage(root: HTMLElement, deps: SalesPageDeps, note?: str
                 'tr',
                 {},
                 el('th', { scope: 'col' }, 'Produkt'),
-                el('th', { scope: 'col' }, sample ? 'Gramatura ' : 'Wielkość', ...(sample ? [infoTip('Próbka ma zwykle 100, 150 albo 250 g; inną ilość wpiszesz po wybraniu „Inna…”. Sprzedaż i wydania na własny użytek są w standardowych torebkach.')] : [])),
+                el(
+                  'th',
+                  { scope: 'col' },
+                  sample ? 'Gramatura ' : sale_ ? 'Wielkość ' : 'Wielkość',
+                  ...(sample
+                    ? [infoTip('Próbka ma zwykle 100, 150 albo 250 g; inną ilość wpiszesz po wybraniu „Inna…”. Sprzedaż i wydania na własny użytek są w standardowych torebkach.')]
+                    : sale_
+                      ? [infoTip('Gratis może mieć też 100 albo 150 g: zaznacz „gratis”, a pojawią się na liście. Jego koszt (kawa i opakowanie jak przy 250 g) liczy się do marży brutto.')]
+                      : []),
+                ),
                 el('th', { scope: 'col' }, sample ? 'Opakowania' : 'Torebki'),
                 ...(sale_
                   ? [el('th', { scope: 'col' }, 'Gratis ', infoTip('Zaznacz dla torebek wydanych gratis: nie trafiają na fakturę.'))]
