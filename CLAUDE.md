@@ -75,9 +75,9 @@ test that reads every import line), so CI fails if a rule is broken.
   `records.ts` a tab as a table of records (by header name; IDs, times, soft delete; an edit writes only the changed cells
   and is refused if someone changed the record or those cells meanwhile; `saveChildren` saves a record's children by position, e.g. a product's beans and a sale's lines).
 - `domain/`: shared business rules used by several features, pure (no Google, no screen): `bagSizes.ts` the fixed
-  bag sizes (250 g, 500 g, 1 kg) and how a size is written; `prices.ts` VAT, rounding (grosz, whole złoty), the
+  bag sizes (250 g, 500 g, 1 kg), the free 100/150 g of a sale (`FREE_SMALL_SIZES_G`) and how a size is written; `prices.ts` VAT, rounding (grosz, whole złoty), the
   wholesale price (net, whole złoty) and the gross margin (shown next to every earning, owner 2026-11-19); `percent.ts` how a percentage is read, stored and shown (VAT, roast loss, discounts); `blend.ts` a product's beans: roasted price per kg, blend by share, cost of
-  one bag, suggestions at the fixed multipliers, earnings, share sliders. Each rule is in one place.
+  one bag (a free 100/150 g: `smallBagCost`), suggestions at the fixed multipliers, earnings, share sliders. Each rule is in one place.
 - `auth/`: sign-in. `auth.ts` Google glue, `token.ts`, `signInFlow.ts` (keeps a token Google delivers late), `session.ts` renew-on-click.
 - `schema/`: the sheet's structure. `meta.ts` schema version check, `connect.ts` create, open, check and update a sheet, `migrate.ts` backup and migrations.
 - `features/<name>/` (built: `lots`: list, add, edit, delete, show deleted, restore, stock left, price (coffee +

@@ -17,7 +17,7 @@ import { isValidDate } from '../../core/dates';
 import { moneyText, parseMoney } from '../../core/numbers';
 import { lineGross, netOf, roundGrosze } from '../../domain/prices';
 import { percentFromCell } from '../../domain/percent';
-import { BAG_SIZES_G, isBagSize, isFreeSmallSize } from '../../domain/bagSizes';
+import { BAG_SIZES_G, FREE_SMALL_SIZES_G, isBagSize, isFreeSmallSize } from '../../domain/bagSizes';
 
 /** A row as read from the sheet, by column name (shared with the other sales model files). */
 export type Fields = Readonly<Record<string, string>>;
@@ -176,8 +176,22 @@ export function linesForKind(lines: LineForm[], from: SaleKind, to: SaleKind): L
   if (from === to) return lines;
   const was = String(defaultGrams(from));
   const starting = String(defaultGrams(to));
-  return lines.map((l) => (l.grams === was || (to !== 'sample' && !isBagSize(Number(l.grams))) ? { ...l, grams: starting } : l));
+  return lines.map((l) => {
+    // A free bag keeps its size where the new kind can have it (a free 100 g or 150 g bag of a sale, sale ↔ sample).
+    if (l.free && isSizeFor(to, Number(l.grams), true)) return l;
+    return l.grams === was || (to !== 'sample' && !isBagSize(Number(l.grams))) ? { ...l, grams: starting } : l;
+  });
 }
+
+/** The sizes a line of a sale or own use can choose (a sample has its own): a free bag of a sale also 100 g and 150 g. */
+export const sizesFor = (kind: SaleKind, free: boolean): readonly number[] => (kind === 'sale' && free ? [...FREE_SMALL_SIZES_G, ...BAG_SIZES_G] : BAG_SIZES_G);
+
+/**
+ * A line whose size its entry cannot have goes to 250 g (a free 100 g bag once "gratis" is unticked, or once a saved
+ * sale becomes own use), so the size list is never blank; any other line stays as it is (the same object).
+ */
+export const fitSize = (line: LineForm, kind: SaleKind): LineForm =>
+  kind === 'sample' || isSizeFor(kind, Number(line.grams), line.free) ? line : { ...line, grams: String(BAG_SIZES_G[0]) };
 
 /** A whole number of grams a line can have: 1 to MAX_SAMPLE_GRAMS (the bag sizes are among them). */
 export const isLineWeight = (grams: number) => Number.isInteger(grams) && grams >= 1 && grams <= MAX_SAMPLE_GRAMS;
@@ -222,7 +236,7 @@ export function lineSizeProblems(sales: readonly Sale[], lines: readonly SaleLin
   const kindOf = new Map(sales.map((s) => [s.id, s.kind]));
   return lines
     .filter((l) => l.deletedAt === '' && l.grams !== null && kindOf.has(l.saleId) && !isSizeFor(kindOf.get(l.saleId) ?? 'sale', l.grams, l.free))
-    .map((l) => `Wiersz ${l.row} zakładki „Sale lines” ma ${l.grams} g, a dowolną gramaturę mogą mieć tylko próbki (a 100 i 150 g gratisy sprzedaży): otwórz wpis i wybierz wielkość torebki.`);
+    .map((l) => `Wiersz ${l.row} zakładki „Sale lines” ma ${l.grams} g, a dowolną gramaturę mogą mieć tylko próbki${kindOf.get(l.saleId) === 'sale' ? ' (a 100 i 150 g gratisy sprzedaży)' : ''}: otwórz wpis i wybierz wielkość torebki.`);
 }
 
 /**
