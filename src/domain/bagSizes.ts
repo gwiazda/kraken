@@ -9,6 +9,15 @@ import { toDecimalText } from '../core/numbers';
 export const BAG_SIZES_G = [250, 500, 1000] as const;
 export type BagSize = (typeof BAG_SIZES_G)[number];
 
+/**
+ * Smaller bags given away free with a sale (owner, 2026-12-10: "100g and 150g as well", only when "gratis" is ticked):
+ * never sold, so no price column; one costs its coffee plus the 250 g bag's packaging (owner's choice, 2026-12-10).
+ */
+export const FREE_SMALL_SIZES_G = [100, 150] as const;
+
+/** True for a size only a free bag of a sale can have (100 g, 150 g). */
+export const isFreeSmallSize = (grams: number): boolean => (FREE_SMALL_SIZES_G as readonly number[]).includes(grams);
+
 /** True for one of the bag sizes (e.g. a size read from a sheet or a form). */
 export const isBagSize = (grams: number): grams is BagSize => (BAG_SIZES_G as readonly number[]).includes(grams);
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bagCost, blendPerKg, dividersOf, scaledPrice, earningsAt, evenShares, marginAt, moveDivider, moveShare, roastedPerKg, sharesComplete, suggestionsFor, typeShare } from './blend';
+import { bagCost, blendPerKg, smallBagCost, dividersOf, scaledPrice, earningsAt, evenShares, marginAt, moveDivider, moveShare, roastedPerKg, sharesComplete, suggestionsFor, typeShare } from './blend';
 import { roundGrosze } from './prices';
 
 describe('roasted price per kg', () => {
@@ -142,3 +142,12 @@ describe('bigger bags follow the 250 g price', () => {
   });
 });
 
+
+describe('smallBagCost', () => {
+  it('a free 100 g or 150 g bag: the coffee by weight plus the 250 g packaging (owner, 2026-12-10)', () => {
+    // 250 g costs 24,15 zł with 1,50 zł packaging: coffee 22,65 zł; 100 g = 9,06 + 1,50; 150 g = 13,59 + 1,50.
+    expect(smallBagCost(2415, 150, 100)).toBeCloseTo(1056, 6);
+    expect(smallBagCost(2415, 150, 150)).toBeCloseTo(1509, 6);
+    expect(smallBagCost(2415, 150, 250)).toBe(2415);
+  });
+});

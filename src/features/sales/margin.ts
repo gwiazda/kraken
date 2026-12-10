@@ -9,7 +9,6 @@
 
 import { formatPln, moneyText } from '../../core/numbers';
 import { marginText } from '../../domain/percent';
-import { isBagSize } from '../../domain/bagSizes';
 import { grossMarginPercent, roundGrosze } from '../../domain/prices';
 import type { Sale, SaleLine } from './model';
 import type { LineToPrice, SalePricing } from './pricing';
@@ -17,10 +16,10 @@ import type { LineToPrice, SalePricing } from './pricing';
 /** Today's cost of one bag of a product's size (grosze); undefined when it cannot be worked out. */
 export type CostOf = (productId: string, grams: number) => number | undefined;
 
-/** Builds a CostOf from Products' bag costs (per product id, per bag size), rounded to the grosz (as saved). */
+/** Builds a CostOf from Products' bag costs (per product id, per size, the free 100/150 g too), rounded to the grosz (as saved). */
 export function costLookup(bagCosts: ReadonlyMap<string, Partial<Record<number, number>>>): CostOf {
   return (productId, grams) => {
-    const cost = isBagSize(grams) ? bagCosts.get(productId)?.[grams] : undefined;
+    const cost = bagCosts.get(productId)?.[grams];
     return cost === undefined ? undefined : roundGrosze(cost);
   };
 }

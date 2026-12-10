@@ -133,14 +133,26 @@ describe('validateSale', () => {
   it('names lines of a sale or own use that are not a bag size (only samples can be any amount)', () => {
     const sales = [sale(2), sale(3, { kind: 'sample', invoice_status: '' })];
     const lines = [line(4, { sale_id: 'S2', bag_size_g: '300' }), line(5, { sale_id: 'S3', bag_size_g: '150' }), line(6, { sale_id: 'S2', bag_size_g: '250' }), line(7, { sale_id: 'S9', bag_size_g: '300' })];
-    expect(lineSizeProblems(sales, lines)).toEqual(['Wiersz 4 zakładki „Sale lines” ma 300 g, a dowolną gramaturę mogą mieć tylko próbki: otwórz wpis i wybierz wielkość torebki.']);
+    expect(lineSizeProblems(sales, lines)).toEqual(['Wiersz 4 zakładki „Sale lines” ma 300 g, a dowolną gramaturę mogą mieć tylko próbki (a 100 i 150 g gratisy sprzedaży): otwórz wpis i wybierz wielkość torebki.']);
+  });
+
+  it('takes a free bag of a sale in 100 g or 150 g too (owner, 2026-12-10), but no other amount, and not for own use', () => {
+    const free = (grams: string) => ({ productId: 'P1', grams, bags: '2', free: true });
+    expect(validateSale(form({ kind: 'sale', lines: [free('100')] }), ['C1'], ['P1'])).toMatchObject({ ok: true, lines: [{ bag_size_g: '100', bags: '2', free: 'yes' }] });
+    expect(validateSale(form({ kind: 'sale', lines: [free('150')] }), ['C1'], ['P1'])).toMatchObject({ ok: true, lines: [{ bag_size_g: '150', free: 'yes' }] });
+    expect(validateSale(form({ kind: 'sale', lines: [free('120')] }), ['C1'], ['P1'])).toMatchObject({ ok: false, errors: { line: ['Pozycja 1: wybierz wielkość torebki.'] } });
+    expect(validateSale(form({ kind: 'own_use', lines: [free('100')] }), ['C1'], ['P1'])).toMatchObject({ ok: false, errors: { line: ['Pozycja 1: wybierz wielkość torebki.'] } });
+    const sales = [sale(2), sale(3, { kind: 'own_use', invoice_status: '' })];
+    const lines = [line(4, { sale_id: 'S2', bag_size_g: '100', free: 'yes' }), line(5, { sale_id: 'S2', bag_size_g: '150' }), line(6, { sale_id: 'S3', bag_size_g: '100', free: 'yes' })];
+    expect(lineSizeProblems(sales, lines).map((t) => t.slice(0, 39))).toEqual(['Wiersz 5 zakładki „Sale lines” ma 150 g', 'Wiersz 6 zakładki „Sale lines” ma 100 g']);
   });
 
   it('takes any amount in grams for a sample (e.g. 150 g), but only the bag sizes for a sale or own use', () => {
     const lines = [{ productId: 'P1', grams: '150', bags: '1', free: false }];
     expect(validateSale(form({ kind: 'sample', lines }), ['C1'], ['P1'])).toMatchObject({ ok: true, lines: [{ bag_size_g: '150', bags: '1' }] });
-    expect(validateSale(form({ kind: 'sale', lines }), ['C1'], ['P1'])).toMatchObject({ ok: false, errors: { line: ['Pozycja 1: wybierz wielkość torebki.'] } });
+    expect(validateSale(form({ kind: 'sale', lines }), ['C1'], ['P1'])).toMatchObject({ ok: false, errors: { line: ['Pozycja 1: wybierz wielkość torebki (100 i 150 g tylko dla gratisu).'] } });
     expect(validateSale(form({ kind: 'own_use', lines }), ['C1'], ['P1'])).toMatchObject({ ok: false, errors: { line: ['Pozycja 1: wybierz wielkość torebki.'] } });
+    expect(validateSale(form({ kind: 'sale', lines: [{ ...lines[0]!, grams: '300' }] }), ['C1'], ['P1'])).toMatchObject({ ok: false, errors: { line: ['Pozycja 1: wybierz wielkość torebki.'] } });
     for (const grams of ['0', '12.5', '6000', '']) {
       expect(validateSale(form({ kind: 'sample', lines: [{ ...lines[0]!, grams }] }), ['C1'], ['P1'])).toMatchObject({ ok: false, errors: { line: ['Pozycja 1: wpisz gramaturę w gramach (od 1 do 5000).'] } });
     }

@@ -17,7 +17,7 @@ import { isValidDate } from '../../core/dates';
 import { moneyText, parseMoney } from '../../core/numbers';
 import { lineGross, netOf, roundGrosze } from '../../domain/prices';
 import { percentFromCell } from '../../domain/percent';
-import { BAG_SIZES_G, isBagSize } from '../../domain/bagSizes';
+import { BAG_SIZES_G, isBagSize, isFreeSmallSize } from '../../domain/bagSizes';
 
 /** A row as read from the sheet, by column name (shared with the other sales model files). */
 export type Fields = Readonly<Record<string, string>>;
@@ -221,8 +221,17 @@ export const isDeleted = (sale: Sale) => sale.deletedAt !== '';
 export function lineSizeProblems(sales: readonly Sale[], lines: readonly SaleLine[]): string[] {
   const kindOf = new Map(sales.map((s) => [s.id, s.kind]));
   return lines
-    .filter((l) => l.deletedAt === '' && l.grams !== null && !isBagSize(l.grams) && kindOf.has(l.saleId) && kindOf.get(l.saleId) !== 'sample')
-    .map((l) => `Wiersz ${l.row} zakładki „Sale lines” ma ${l.grams} g, a dowolną gramaturę mogą mieć tylko próbki: otwórz wpis i wybierz wielkość torebki.`);
+    .filter((l) => l.deletedAt === '' && l.grams !== null && kindOf.has(l.saleId) && !isSizeFor(kindOf.get(l.saleId) ?? 'sale', l.grams, l.free))
+    .map((l) => `Wiersz ${l.row} zakładki „Sale lines” ma ${l.grams} g, a dowolną gramaturę mogą mieć tylko próbki (a 100 i 150 g gratisy sprzedaży): otwórz wpis i wybierz wielkość torebki.`);
+}
+
+/**
+ * Whether a line's grams suit its entry: a sample any amount (isLineWeight), a sale or own use a bag size, and a free
+ * bag of a sale also 100 g or 150 g (owner, 2026-12-10).
+ */
+export function isSizeFor(kind: SaleKind, grams: number, free: boolean): boolean {
+  if (kind === 'sample') return isLineWeight(grams);
+  return isBagSize(grams) || (kind === 'sale' && free && isFreeSmallSize(grams));
 }
 
 /** A sale's active lines, in their order. */
@@ -357,7 +366,7 @@ export function validateSale(
     const grams = Number(line.grams);
     const problems: string[] = [];
     if (!productIds.includes(line.productId)) problems.push('wybierz produkt');
-    if (form.kind === 'sample' ? !isLineWeight(grams) : !isBagSize(grams)) problems.push(form.kind === 'sample' ? `wpisz gramaturę w gramach (od 1 do ${MAX_SAMPLE_GRAMS})` : 'wybierz wielkość torebki');
+    if (!isSizeFor(form.kind, grams, line.free)) problems.push(form.kind === 'sample' ? `wpisz gramaturę w gramach (od 1 do ${MAX_SAMPLE_GRAMS})` : form.kind === 'sale' && isFreeSmallSize(grams) ? 'wybierz wielkość torebki (100 i 150 g tylko dla gratisu)' : 'wybierz wielkość torebki');
     if (bags === null) problems.push(form.kind === 'sample' ? 'wpisz liczbę opakowań (od 1 do 999)' : 'wpisz liczbę torebek (od 1 do 999)');
     if (problems.length > 0) errors.line[i] = `Pozycja ${i + 1}: ${problems.join(', ')}.`;
     return {
