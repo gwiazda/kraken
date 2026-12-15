@@ -586,6 +586,9 @@ prices and earnings at the markups (2×, 2,5×, 3×, …). Nothing is saved, for
   and Wycofane only when they have products); dragging moves a product inside its section. **Only products on sale
   go on the Offer.** Sales still lists every product. A status Kraken cannot read is named as a problem, the
   product shows with those on sale but never goes on an offer, and editing it keeps the cell until a status is chosen.
+- **The Products list's columns** (owner, 2026-12-15: "Profil smakowy" added): Produkt, Pochodzenie, Profil smakowy
+  (the product's own field, as typed in its form; not in a narrow window between phone and computer width, nor
+  among the deleted products, so the names keep their room) and the gross price of each bag size.
 - The **yellow banner** text is made from the ticked discounts and sizes, and can be changed per offer (title, main
   line, small print; "Back to the standard text"). "Sugerowana cena…" stays on one line.
   **Discounts count per invoice** (owner, 2026-11-21; was per month): the main line has no "/ mies." and the small

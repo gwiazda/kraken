@@ -446,6 +446,8 @@ export function showProductsPage(root: HTMLElement, deps: ProductsPageDeps, note
           ...(p.problems.length > 0 ? [' ', el('span', { class: 'badge badge-warn', title: p.problems.join(' ') }, 'Sprawdź')] : []),
         ),
         el('td', {}, origin(p) || el('span', { class: 'muted' }, '—')),
+        // The taste at a glance in the list (owner, 2026-12-15); not among the deleted ones (room for "Przywróć").
+        ...(restorable ? [] : [el('td', { class: 'small col-flavour' }, p.flavourProfile || el('span', { class: 'muted' }, '—'))]),
         ...BAG_SIZES_G.map((g) => el('td', { class: 'num nowrap' }, price(p, g))),
         ...(restorable ? [actions] : []),
       );
@@ -469,6 +471,7 @@ export function showProductsPage(root: HTMLElement, deps: ProductsPageDeps, note
               ...(restorable ? [] : [el('th', { scope: 'col', class: 'order-grip' }, el('span', { class: 'visually-hidden' }, 'Kolejność'))]),
               el('th', { scope: 'col' }, 'Produkt'),
               el('th', { scope: 'col', class: 'col-origin' }, 'Pochodzenie'),
+              ...(restorable ? [] : [el('th', { scope: 'col', class: 'col-flavour' }, 'Profil smakowy')]),
               ...BAG_SIZES_G.map((g) => el('th', { scope: 'col', class: 'num col-price' }, formatBagSize(g))),
               ...(restorable ? [el('th', { scope: 'col', class: 'col-actions' }, '')] : []),
             ),
