@@ -873,7 +873,11 @@ details summary {
 }
 
 .product-table .col-origin {
-  width: 30%;
+  width: 22%;
+}
+
+.product-table .col-flavour {
+  width: 24%;
 }
 
 .product-table .col-price {
