@@ -63,12 +63,12 @@ export function cleanName(customer: string): string {
 }
 
 /**
- * The PDF's name, e.g. "Oferta dla Kawiarnia Pod Lipą 16.11.2026" (Chrome adds ".pdf"); without a customer a general
- * offer, "Oferta 16.11.2026" (owner, 2026-11-26).
+ * The PDF's name, e.g. "KRAK Oferta dla Kawiarnia Pod Lipą 16.11.2026" (Chrome adds ".pdf"); without a customer a
+ * general offer, "KRAK Oferta 16.11.2026" (owner, 2026-11-26; "KRAK" in front, owner 2026-12-15).
  */
 export function offerFileName(customer: string, date: string): string {
   const name = cleanName(customer);
-  return `Oferta${name ? ` dla ${name}` : ''} ${formatDate(date)}`;
+  return `KRAK Oferta${name ? ` dla ${name}` : ''} ${formatDate(date)}`;
 }
 
 /** "-15%", "-12,5%" (as on the template). */

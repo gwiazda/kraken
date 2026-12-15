@@ -11,9 +11,9 @@ describe('dates and the file name', () => {
 
   it('writes dates the Polish way and names the file after the customer and date', () => {
     expect(formatDate('2026-11-16')).toBe('16.11.2026');
-    expect(offerFileName('Kawiarnia Pod Lipą', '2026-11-16')).toBe('Oferta dla Kawiarnia Pod Lipą 16.11.2026');
-    expect(offerFileName('', '2026-11-16')).toBe('Oferta 16.11.2026'); // a general offer
-    expect(offerFileName(' / ', '2026-11-16')).toBe('Oferta 16.11.2026');
+    expect(offerFileName('Kawiarnia Pod Lipą', '2026-11-16')).toBe('KRAK Oferta dla Kawiarnia Pod Lipą 16.11.2026');
+    expect(offerFileName('', '2026-11-16')).toBe('KRAK Oferta 16.11.2026'); // a general offer
+    expect(offerFileName(' / ', '2026-11-16')).toBe('KRAK Oferta 16.11.2026');
   });
 
   it('removes from the name what a file name cannot have', () => {
