@@ -568,7 +568,7 @@ prices and earnings at the markups (2×, 2,5×, 3×, …). Nothing is saved, for
 - In the product form, suggested prices from a chosen lot (Costs & prices: cost of one bag × markup + VAT, whole
   złoty) are buttons that fill the price in; a price can also be typed. Only the price is saved, not the lot.
 - An **Offer** page, in **Polish** (for Polish customers): customer name (optional: left empty it is a **general offer**, without "Dla:", file
-  "Oferta DD.MM.YYYY"; owner, 2026-11-26), date, **valid for 14 days** (the "valid
+  "KRAK Oferta DD.MM.YYYY"; owner, 2026-11-26), date, **valid for 14 days** (the "valid
   until" date is on the offer), ticked products, ticked bag sizes and ticked discounts (from the discount setting),
   each with a name such as "Do 10 kg" (default names for 15 / 25 / 30 %: "Do 10 kg", "10–20 kg", "20+ kg").
   Prices on the offer: wholesale **net**, rounded to whole złoty (as on the product page), one block per size;
@@ -600,8 +600,8 @@ prices and earnings at the markups (2×, 2,5×, 3×, …). Nothing is saved, for
 - The design is the owner's HTML template (logo, crack, lime bean icon, cards, yellow banner), A4; products flow onto
   more pages as needed. The page background is pure black (#000, template #0a0a0a) so the logo's black background
   does not show as a box.
-- **PDF:** "Save as PDF" opens Chrome's print window with the file name filled in, e.g. "Oferta dla Kawiarnia Pod
-  Lipą 16.11.2026". No new library. Offers are **not stored** in Kraken (owner: keep it simple; the PDF is the record).
+- **PDF:** "Save as PDF" opens Chrome's print window with the file name filled in, e.g. "KRAK Oferta dla Kawiarnia
+  Pod Lipą 16.11.2026" ("KRAK" in front: owner, 2026-12-15). No new library. Offers are **not stored** in Kraken (owner: keep it simple; the PDF is the record).
 - **Later: more offer templates** (owner, 2026-11-17), e.g. a Christmas one (with Santa), chosen per offer.
 - **Later:** Kraken makes the PDF itself and puts it on Google Drive (shared "Kraken offers" folder) — needs a PDF
   library (a picture of the page, or the design redrawn in code). Until then, Google Drive for desktop can make the

@@ -28,7 +28,7 @@ export interface OfferCard {
 }
 
 export interface OfferDocument {
-  /** The PDF's name, e.g. "Oferta dla Kawiarnia 16.11.2026". */
+  /** The PDF's name, e.g. "KRAK Oferta dla Kawiarnia 16.11.2026". */
   readonly fileName: string;
   readonly customer: string;
   readonly date: string;
