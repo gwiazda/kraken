@@ -39,13 +39,15 @@ Snapshot of where work stopped. Rewritten at the end of each session; see `CLAUD
   the unpaid ones' links to link them (offered 2026-12-01).
 
 ## Next steps (owner decides the order)
-1. Filters and pages on the other lists (owner wants Roasts first, then the rest once happy).
-2. Offer templates (e.g. a Christmas one).
-3. Offer PDF straight to Google Drive (needs a PDF library).
-4. Hand overrides of a discounted price (requirements section 5): probably not needed any more (special prices
+1. **Nuty** (REQUIREMENTS section 9, planned 2026-12-15): public taste pages per coffee with a QR on the bag. First:
+   set up `nuty.krakcoffee.pl` (OVH → Cloudflare). The −10 % code waits until the owner has the shop's codes.
+2. Filters and pages on the other lists (owner wants Roasts first, then the rest once happy).
+3. Offer templates (e.g. a Christmas one).
+4. Offer PDF straight to Google Drive (needs a PDF library).
+5. Hand overrides of a discounted price (requirements section 5): probably not needed any more (special prices
    cover it); owner to decide whether to drop it.
-5. Pulpit, later: top clients and coffees (REQUIREMENTS section 8).
-6. A product made from the same coffee over several deliveries (FIFO, e.g. the new GWATEMALA): REQUIREMENTS section 6,
+6. Pulpit, later: top clients and coffees (REQUIREMENTS section 8).
+7. A product made from the same coffee over several deliveries (FIFO, e.g. the new GWATEMALA): REQUIREMENTS section 6,
    "A product's beans", later (owner, 2026-11-27).
 
 ## Open questions for the owners
