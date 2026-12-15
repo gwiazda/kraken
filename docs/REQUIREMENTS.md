@@ -728,6 +728,8 @@ Planned with the owner 2026-12-15; build in the steps at the end, each its own P
 **[R] Decided (owner, 2026-12-15):**
 - **Address:** `nuty.krakcoffee.pl` (the owner's domain, DNS at OVH: one record pointing the subdomain to Cloudflare;
   the main site and e-mail untouched). One readable address per coffee, e.g. `nuty.krakcoffee.pl/kenia-kegwa`.
+- **Every bag carries it, the 1 kg bags for cafés too** (owner, 2026-12-15): the same QR and page as the coffee's
+  other bags.
 - **One QR code per coffee** (not per roast: the partner must not have to remember dates). A coffee is a **Kraken
   product** (its id never changes): a new delivery of the same coffee stays the same product, same QR, same page; a
   different coffee with a similar name (another Kenia later) is a new product, new QR, new page; the old page stays.
@@ -749,7 +751,8 @@ Planned with the owner 2026-12-15; build in the steps at the end, each its own P
 
 **[P] How it works (Claude's plan, agreed in outline 2026-12-15):**
 - **The public site:** Cloudflare (as the Fakturownia middleman, free plan), its own small database (Cloudflare D1)
-  for the answers, never Google Sheets: strangers never touch the owners' sheet, and an attack on the public site
+  for the answers (free plan, limits as of mid-2026, to check when building: 5 GB, 5 million rows read and 100 000
+  written a day; Turnstile free too), never Google Sheets: strangers never touch the owners' sheet, and an attack on the public site
   reaches no business data.
 - **The page:** the coffee's name, origin and the owners' notes; "Wpisz, co czujesz" and the list; optional brew
   method (espresso, przelew, AeroPress…). After sending, the results at once with the person's answer included.
@@ -772,4 +775,3 @@ Planned with the owner 2026-12-15; build in the steps at the end, each its own P
   lead. The page should say so plainly (Polish consumer rules on published opinions, Omnibus; Claude's reading, not
   legal advice): "Za podzielenie się smakiem dostajesz kod −10 %. Nie sprawdzamy, czy kawa była kupiona w naszym
   sklepie." **[Q]** Which platform the shop runs on, and whether it can generate many single-use codes at once.
-- **[Q]** Should the 1 kg bags for cafés carry the QR too (their customers would add tastes)?
