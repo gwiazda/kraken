@@ -734,7 +734,8 @@ Planned with the owner 2026-12-15; build in the steps at the end, each its own P
   product** (its id never changes): a new delivery of the same coffee stays the same product, same QR, same page; a
   different coffee with a similar name (another Kenia later) is a new product, new QR, new page; the old page stays.
 - **The address is chosen once:** "Publish" on a product suggests it from the name, the owner may change it, Kraken
-  checks no other product has it; after publishing it never changes (it is printed), also if the product is renamed.
+  checks it was never published before (any product, deleted and Wycofane ones too, and the public site's own list),
+  so an old bag never opens a new coffee; after publishing it never changes (it is printed), also if the product is renamed.
   Stored in a new Products column (a migration, with the usual backup).
 - **Everything in Polish** (Polish customers).
 - **Tastes:** the SCA flavour list in Polish, in two steps (a group such as Owocowe, Kwiatowe, Słodkie, Orzechowe i
@@ -743,7 +744,9 @@ Planned with the owner 2026-12-15; build in the steps at the end, each its own P
   wheel picture is not (own design in Krak colours). **[Q]** Check SCA's terms for the words before building.
 - **Kraken is the only admin** (no second login on the public site): publish a product, the QR code, approve typed
   tastes, later the discount codes. Kraken sends only the published fields (name, origin, the owners' tasting notes)
-  to the public site; the public site never reads the sheet or anything else from Kraken.
+  to the public site; the public site never reads the sheet or anything else from Kraken. The public site accepts
+  these admin requests only with the two owners' Google sign-in, checked on its server as the Fakturownia middleman
+  does (Kraken is a public page and cannot keep a secret; the repo is public).
 - **QR code made by Kraken** on the product's page, "Pobierz kod QR", an SVG file for the label; made once (the
   address never changes). A small, well-known QR library without dependencies may be added for it (owner, 2026-12-15).
   Never an online "dynamic QR" service (subscription; codes die when it stops). Print at least about 2 × 2 cm with a
@@ -756,11 +759,12 @@ Planned with the owner 2026-12-15; build in the steps at the end, each its own P
   reaches no business data.
 - **The page:** the coffee's name, origin and the owners' notes; "Wpisz, co czujesz" and the list; optional brew
   method (espresso, przelew, AeroPress…). After sending, the results at once with the person's answer included.
-  Results shown only from about 5 answers (before: "Bądź jednym z pierwszych").
-- **Against bots and floods, without e-mails or any personal data:** Cloudflare Turnstile (invisible check);
+  Results shown only from about 5 answers: below that, everyone (also right after sending) sees a thank-you and
+  "Bądź jednym z pierwszych", with how many have answered so far.
+- **Against bots and floods, without e-mails or names:** Cloudflare Turnstile (invisible check);
   one answer per phone per coffee (a small note in that phone's browser: "already answered"; private mode or another
   browser gets round it, accepted for taste notes); at most a few answers per internet connection per hour (the
-  address only counted, not kept). Only list tastes count automatically; typed words wait for approval.
+  only a salted hash of the address is kept, for at most an hour, then deleted; nothing else about the person). Only list tastes count automatically; typed words wait for approval.
 - **Instagram card:** a 1080 × 1350 view of a coffee's results in Krak colours (top tastes as bars or a word cloud,
   "na podstawie 48 osób"), ready to screenshot.
 - **Steps:** (1) the public page and results; (2) saving answers with the protection; (3) in Kraken: Publish, the
