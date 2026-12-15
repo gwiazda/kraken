@@ -873,11 +873,23 @@ details summary {
 }
 
 .product-table .col-origin {
-  width: 22%;
+  width: 18%;
 }
 
-.product-table .col-flavour {
-  width: 24%;
+.product-table th.col-flavour {
+  width: 20%;
+}
+
+/* A long typed word wraps instead of covering the prices (only the width set on the heading, so the phone's cards keep theirs). */
+.product-table td.col-flavour {
+  overflow-wrap: break-word;
+}
+
+/* A narrow window (a table, not yet the phone's cards): the product's name keeps its room; the taste is on its page. */
+@media (min-width: 641px) and (max-width: 1000px) {
+  .product-table .col-flavour {
+    display: none;
+  }
 }
 
 .product-table .col-price {
