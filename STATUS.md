@@ -39,6 +39,7 @@ Snapshot of where work stopped. Rewritten at the end of each session; see `CLAUD
   the unpaid ones' links to link them (offered 2026-12-01).
 
 ## Next steps (owner decides the order)
+- **Nuty** (REQUIREMENTS section 9, planned 2026-12-15): public taste pages per coffee with a QR on the bag. First: set up `nuty.krakcoffee.pl` (OVH → Cloudflare). The −10 % code waits until the owner has the shop's codes.
 1. Filters and pages on the other lists (owner wants Roasts first, then the rest once happy).
 2. Offer templates (e.g. a Christmas one).
 3. Offer PDF straight to Google Drive (needs a PDF library).

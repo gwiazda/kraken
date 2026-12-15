@@ -716,3 +716,60 @@ time; only what was done about a contact is stored (below). Both owners see it. 
   - After any of them, "Cofnij" on top undoes it (soft delete). For a place that is not a client, the action is stored
     with the place's name (matched without capitals and spaces around).
 - Later, if wanted: sales this month vs last, sales waiting for an invoice, top clients and coffees.
+
+---
+
+## 9. Nuty: what customers taste (public pages, not built yet)
+
+Owner, 2026-12-15: a QR code on every bag opens the coffee's page, where a customer marks (or types) what they taste;
+everyone who opens the page sees what others tasted, shown attractively; the owners screenshot it for Instagram.
+Planned with the owner 2026-12-15; build in the steps at the end, each its own PR, only when the owner asks.
+
+**[R] Decided (owner, 2026-12-15):**
+- **Address:** `nuty.krakcoffee.pl` (the owner's domain, DNS at OVH: one record pointing the subdomain to Cloudflare;
+  the main site and e-mail untouched). One readable address per coffee, e.g. `nuty.krakcoffee.pl/kenia-kegwa`.
+- **One QR code per coffee** (not per roast: the partner must not have to remember dates). A coffee is a **Kraken
+  product** (its id never changes): a new delivery of the same coffee stays the same product, same QR, same page; a
+  different coffee with a similar name (another Kenia later) is a new product, new QR, new page; the old page stays.
+- **The address is chosen once:** "Publish" on a product suggests it from the name, the owner may change it, Kraken
+  checks no other product has it; after publishing it never changes (it is printed), also if the product is renamed.
+  Stored in a new Products column (a migration, with the usual backup).
+- **Everything in Polish** (Polish customers).
+- **Tastes:** the SCA flavour list in Polish, in two steps (a group such as Owocowe, Kwiatowe, Słodkie, Orzechowe i
+  kakaowe, Przyprawy, then a taste), **and an equally visible field to type one's own words**. Typed words are shown
+  only after the owner approves them in Kraken (and may be merged into a list taste). The SCA words are used; the SCA
+  wheel picture is not (own design in Krak colours). **[Q]** Check SCA's terms for the words before building.
+- **Kraken is the only admin** (no second login on the public site): publish a product, the QR code, approve typed
+  tastes, later the discount codes. Kraken sends only the published fields (name, origin, the owners' tasting notes)
+  to the public site; the public site never reads the sheet or anything else from Kraken.
+- **QR code made by Kraken** on the product's page, "Pobierz kod QR", an SVG file for the label; made once (the
+  address never changes). A small, well-known QR library without dependencies may be added for it (owner, 2026-12-15).
+  Never an online "dynamic QR" service (subscription; codes die when it stops). Print at least about 2 × 2 cm with a
+  white margin; test-scan a printed label on a few phones before a batch.
+
+**[P] How it works (Claude's plan, agreed in outline 2026-12-15):**
+- **The public site:** Cloudflare (as the Fakturownia middleman, free plan), its own small database (Cloudflare D1)
+  for the answers, never Google Sheets: strangers never touch the owners' sheet, and an attack on the public site
+  reaches no business data.
+- **The page:** the coffee's name, origin and the owners' notes; "Wpisz, co czujesz" and the list; optional brew
+  method (espresso, przelew, AeroPress…). After sending, the results at once with the person's answer included.
+  Results shown only from about 5 answers (before: "Bądź jednym z pierwszych").
+- **Against bots and floods, without e-mails or any personal data:** Cloudflare Turnstile (invisible check);
+  one answer per phone per coffee (a small note in that phone's browser: "already answered"; private mode or another
+  browser gets round it, accepted for taste notes); at most a few answers per internet connection per hour (the
+  address only counted, not kept). Only list tastes count automatically; typed words wait for approval.
+- **Instagram card:** a 1080 × 1350 view of a coffee's results in Krak colours (top tastes as bars or a word cloud,
+  "na podstawie 48 osób"), ready to screenshot.
+- **Steps:** (1) the public page and results; (2) saving answers with the protection; (3) in Kraken: Publish, the
+  address, the QR code, approving typed tastes; (4) the Instagram card. Before step 1: the subdomain set up at OVH
+  and Cloudflare (step-by-step for the owner).
+
+**Later (owner, 2026-12-15: no access to the shop's codes yet):**
+- **A −10 % code for sharing tastes**, for the shop at krakshop.pl (built by someone else; the owners have only its
+  admin panel). Plan: a pool of single-use codes generated in the shop's admin (each once, e.g. 30 days), pasted
+  into Kraken, one shown after sending ("Kopiuj" and a link to the shop); Kraken shows how many are left. Not one
+  shared code (it spreads to coupon sites). With a reward some answers will be careless; the many real ones still
+  lead. The page should say so plainly (Polish consumer rules on published opinions, Omnibus; Claude's reading, not
+  legal advice): "Za podzielenie się smakiem dostajesz kod −10 %. Nie sprawdzamy, czy kawa była kupiona w naszym
+  sklepie." **[Q]** Which platform the shop runs on, and whether it can generate many single-use codes at once.
+- **[Q]** Should the 1 kg bags for cafés carry the QR too (their customers would add tastes)?

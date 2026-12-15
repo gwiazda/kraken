@@ -37,6 +37,7 @@ No public access. Sign-in is with Google. Access is enforced by Google: the spre
   can never keep a secret. Published by `.github/workflows/worker.yml` (main only) with Cloudflare's `wrangler`,
   locked in `worker/package-lock.json` and used only by that workflow, so it is not an app dependency (owner informed 2026-11-28). Invoices carry Krak's own bank account when the optional secret `FAKTUROWNIA_BANK_ACCOUNT` is set (owner 2026-11-28: the account's default is not Krak's). Kraken talks to it through `core/fakturownia.ts` (`FAKTUROWNIA_PROXY_URL` in `config.ts`, in `connect-src`); Sales issues invoices (`features/sales/invoice.ts`, migration 17) and, once per visit, reads back which are paid and where each is with KSeF (owner 2026-11-28: shown only on a sale's page, not stored; the middleman reads invoices one by one, 4 at a time, at most 40 per request, as KSeF.md documents the KSeF fields only for one invoice); an invoice Fakturownia no longer has (404, the middleman's `missing`) shows "nie ma jej w Fakturowni" there, nothing changed automatically.
 - The repo is **public**, because GitHub Pages on the Free plan requires it. The code is public; the data is not.
+  Owner, 2026-12-15: stays public for now (the docs show pricing rules and plans); may move to GitHub Pro (private repo, Pages unchanged) later.
 - Front-end stack (decided 2026-11-06): **TypeScript + Vite, no UI framework** (no React).
   Reason: TypeScript is readable and catches bugs; Vite is mainstream and outputs static files. A framework can be added later if screens get complex.
   Strict `tsconfig.json`; keep dependencies minimal (only `vite`, `typescript` and `vitest`, exact versions).
@@ -196,6 +197,7 @@ The label font (Erbaum) is commercial: never commit its font files without a web
   open PRs with the REST API instead: `gh api -X POST repos/gwiazda/kraken/pulls -f title=... -f head=... -f base=main -f body=...`.
 
 ## Open decisions
+- **Nuty** (`nuty.krakcoffee.pl`, REQUIREMENTS section 9, planned 2026-12-15, not built): a public page per product where customers mark what they taste; a second public site on Cloudflare with its own database (D1), never the sheet; Kraken is its only admin and makes the QR codes (a small QR library allowed, owner 2026-12-15).
 - The list of tabs and their columns (`docs/REQUIREMENTS.md` section 7, [P]): confirmed per feature as each one is built
 
 ## Rules for Claude
