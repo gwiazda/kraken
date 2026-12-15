@@ -760,7 +760,7 @@ Planned with the owner 2026-12-15; build in the steps at the end, each its own P
 - **The page:** the coffee's name, origin and the owners' notes; "Wpisz, co czujesz" and the list; optional brew
   method (espresso, przelew, AeroPress…). After sending, the results at once with the person's answer included.
   Results shown only from about 5 answers: below that, everyone (also right after sending) sees a thank-you and
-  "Bądź jednym z pierwszych", with how many have answered so far.
+  "Bądź jednym z pierwszych", without how many have answered (owner, 2026-12-15).
 - **Against bots and floods, without e-mails or names:** Cloudflare Turnstile (invisible check);
   one answer per phone per coffee (a small note in that phone's browser: "already answered"; private mode or another
   browser gets round it, accepted for taste notes); at most a few answers per internet connection per hour (the
