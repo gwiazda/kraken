@@ -777,7 +777,7 @@ Planned with the owner 2026-12-15; build in the steps at the end, each its own P
 **[R] Built locally, released at once (owner, 2026-12-18):** Nuty is built in small reviewed PRs merged to `main`
 like any other work, so normal Kraken improvements go on in between, but nobody sees it until the owner says
 "release":
-- **The site** (`nuty/`) runs only on the owner's computer (`npm run dev --prefix nuty`, http://localhost:8787, with a
+- **The site** (`nuty/`) runs only on the owner's computer (once `npm ci --prefix nuty`, then `npm run dev --prefix nuty`, http://localhost:8787, with a
   local database). Nothing publishes it: no workflow, no address.
 - **Its parts in Kraken** (the Nuty tab, later Publish and the QR codes) are behind one switch, `__NUTY_ENABLED__`
   (`vite.config.ts`): on in `npm run dev`, off in the live build, where the code is left out of the published files

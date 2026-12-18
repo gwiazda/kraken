@@ -11,7 +11,8 @@ export default {
     if (request.method !== 'GET' && request.method !== 'HEAD') {
       return new Response('Metoda niedozwolona', { status: 405, headers: { ...SECURITY_HEADERS, Allow: 'GET, HEAD' } });
     }
-    if (url.pathname !== '/') return new Response('Nie ma takiej strony', { status: 404, headers: { ...SECURITY_HEADERS, 'Content-Type': 'text/plain; charset=utf-8' } });
-    return new Response(request.method === 'HEAD' ? null : comingSoonPage(), { headers: { ...SECURITY_HEADERS, 'Content-Type': 'text/html; charset=utf-8' } });
+    const head = request.method === 'HEAD'; // the same answer, without its body
+    if (url.pathname !== '/') return new Response(head ? null : 'Nie ma takiej strony', { status: 404, headers: { ...SECURITY_HEADERS, 'Content-Type': 'text/plain; charset=utf-8' } });
+    return new Response(head ? null : comingSoonPage(), { headers: { ...SECURITY_HEADERS, 'Content-Type': 'text/html; charset=utf-8' } });
   },
 };

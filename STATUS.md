@@ -41,7 +41,7 @@ Snapshot of where work stopped. Rewritten at the end of each session; see `CLAUD
 ## Next steps (owner decides the order)
 1. **Nuty** (REQUIREMENTS section 9, planned 2026-12-15): public taste pages per coffee with a QR on the bag.
    Built locally, released at once (owner, 2026-12-18). Done: the skeleton (`nuty/` "wkrótce" page on
-   localhost:8787, a placeholder Nuty tab in `npm run dev` only, the build check). Next: step 1, the public page and
+   localhost:8787: once `npm ci --prefix nuty`, then `npm run dev --prefix nuty`; a placeholder Nuty tab in `npm run dev` only, the build check). Next: step 1, the public page and
    results. The subdomain comes on release day. The −10 % code waits until the owner has the shop's codes.
 2. Filters and pages on the other lists (owner wants Roasts first, then the rest once happy).
 3. Offer templates (e.g. a Christmas one).

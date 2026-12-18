@@ -1,6 +1,8 @@
 // Run at the end of `npm run build` (on every PR and before every publish): fails if Nuty reached the live Kraken
-// before its release (owner, 2026-12-18; vite.config.ts `__NUTY_ENABLED__`). Nuty's page writes a mark
-// (features/nuty/page.ts, NUTY_RELEASE_MARK); if any published file has it, Nuty's code is in the build.
+// before its release (owner, 2026-12-18; vite.config.ts `__NUTY_ENABLED__`). Nuty's feature exports a mark
+// (features/nuty, NUTY_RELEASE_MARK); src/features/nuty/release.test.ts makes sure the feature is only ever loaded
+// whole, with `import()`, so the mark goes wherever its code goes. A published file with the mark, or a file named
+// after Nuty (Vite names a loaded-on-demand part after it), means Nuty's code is in the build.
 // Release day: remove this check from `npm run build` (package.json).
 
 import { readFileSync, readdirSync } from 'node:fs';
@@ -19,7 +21,7 @@ if (!files.some((file) => file.endsWith('.js'))) {
   process.exit(1);
 }
 
-const leaked = files.filter((file) => readFileSync(file, 'utf8').includes(MARK));
+const leaked = files.filter((file) => /(^|[\\/])nuty[^\\/]*$/i.test(file) || readFileSync(file, 'utf8').includes(MARK));
 if (leaked.length > 0) {
   console.error(`check-release: Nuty is not released yet, but its code is in the live build: ${leaked.join(', ')}`);
   process.exit(1);

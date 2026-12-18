@@ -23,10 +23,13 @@ describe('Nuty (not released yet): the "coming soon" page', () => {
     expect(policy).toContain("frame-ancestors 'none'");
   });
 
-  it('answers HEAD without a body', async () => {
+  it('answers HEAD without a body, for a missing page too', async () => {
     const response = await get('/', 'HEAD');
     expect(response.status).toBe(200);
     expect(await response.text()).toBe('');
+    const missing = await get('/admin', 'HEAD');
+    expect(missing.status).toBe(404);
+    expect(await missing.text()).toBe('');
   });
 
   it('has no other pages', async () => {

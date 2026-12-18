@@ -625,9 +625,13 @@ function showOffer(info: SpreadsheetInfo, fromClick = false, move: HistoryMove =
 function showNuty(info: SpreadsheetInfo, move: HistoryMove = 'push'): void {
   record('nuty', move);
   const page = showApp(info, 'nuty');
-  void import('./features/nuty').then((nuty) => {
-    if (page.isConnected) nuty.showNutyPage(page);
-  });
+  import('./features/nuty')
+    .then((nuty) => {
+      if (page.isConnected) nuty.showNutyPage(page);
+    })
+    .catch((error: unknown) => {
+      if (page.isConnected) page.replaceChildren(message(`Nie udało się otworzyć Nut (${errorText(error)}). Odśwież stronę.`, 'error'));
+    });
 }
 
 /** "Sync with RoasTime", opened from Settings (owner, 2026-11-18); it returns there. */

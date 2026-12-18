@@ -154,7 +154,10 @@ test that reads every import line), so CI fails if a rule is broken.
 - `npm install`: once after cloning, and after `package.json` changes.
 - `npm run dev`: local test server at **http://localhost:5173/** (fixed port; it is an OAuth origin). The Live Server extension is not used.
 - `npm test`: run the automated tests once (`npm run test:watch` re-runs on every save).
-- `npm run build`: type check (`tsc`) and build to `dist/`. `npm run typecheck`: type check only.
+- `npm run build`: type check (`tsc`), build to `dist/`, then `scripts/check-release.mjs` (fails if Nuty, not released
+  yet, is in `dist/`). `npm run typecheck`: type check only.
+- Nuty site (not released): `npm ci --prefix nuty` once (and after `nuty/package.json` changes), then
+  `npm run dev --prefix nuty` → **http://localhost:8787/**; Ctrl+C stops it.
 
 ## Working process
 Branch `claude/<topic>` → PR → CI (`.github/workflows/ci.yml`: tests + type check + build) must pass →
