@@ -722,7 +722,7 @@ time; only what was done about a contact is stored (below). Both owners see it. 
 
 ---
 
-## 9. Nuty: what customers taste (public pages, not built yet)
+## 9. Nuty: what customers taste (public pages, being built locally, not released)
 
 Owner, 2026-12-15: a QR code on every bag opens the coffee's page, where a customer marks (or types) what they taste;
 everyone who opens the page sees what others tasted, shown attractively; the owners screenshot it for Instagram.
@@ -771,8 +771,23 @@ Planned with the owner 2026-12-15; build in the steps at the end, each its own P
 - **Instagram card:** a 1080 × 1350 view of a coffee's results in Krak colours (top tastes as bars or a word cloud,
   "na podstawie 48 osób"), ready to screenshot.
 - **Steps:** (1) the public page and results; (2) saving answers with the protection; (3) in Kraken: Publish, the
-  address, the QR code, approving typed tastes; (4) the Instagram card. Before step 1: the subdomain set up at OVH
-  and Cloudflare (step-by-step for the owner).
+  address, the QR code, approving typed tastes; (4) the Instagram card. The subdomain (OVH and Cloudflare,
+  step-by-step for the owner) is set up on release day, not before.
+
+**[R] Built locally, released at once (owner, 2026-12-18):** Nuty is built in small reviewed PRs merged to `main`
+like any other work, so normal Kraken improvements go on in between, but nobody sees it until the owner says
+"release":
+- **The site** (`nuty/`) runs only on the owner's computer (once `npm ci --prefix nuty`, then `npm run dev --prefix nuty`, http://localhost:8787, with a
+  local database). Nothing publishes it: no workflow, no address.
+- **Its parts in Kraken** (the Nuty tab, later Publish and the QR codes) are behind one switch, `__NUTY_ENABLED__`
+  (`vite.config.ts`): on in `npm run dev`, off in the live build, where the code is left out of the published files
+  entirely (not just hidden). `npm run build` fails if it is there anyway (`scripts/check-release.mjs`), so on every PR.
+- **The sheet is not changed while building.** The local Kraken uses the real sheet, so a Nuty migration run locally
+  would update the sheet for the live Kraken too, which does not know that version yet. Nuty's data stays in its own
+  database until release; the Products column for the address comes with the release (or earlier, as an ordinary
+  harmless migration, only if the owner agrees).
+- **Release day, one PR:** the switch to `true`, the build check removed, a publish workflow for `nuty/`, the
+  subdomain, then the QR codes printed. The name (Nuty) can still change until then: in Kraken and the site it is in one place each.
 
 **Later (owner, 2026-12-15: no access to the shop's codes yet):**
 - **A −10 % code for sharing tastes**, for the shop at krakshop.pl (built by someone else; the owners have only its

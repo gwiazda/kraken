@@ -36,11 +36,19 @@ No public access. Sign-in is with Google. Access is enforced by Google: the spre
   actions (issuing: the owner only; never KSeF). Reason: that token gives full access to the account and a browser
   can never keep a secret. Published by `.github/workflows/worker.yml` (main only) with Cloudflare's `wrangler`,
   locked in `worker/package-lock.json` and used only by that workflow, so it is not an app dependency (owner informed 2026-11-28). Invoices carry Krak's own bank account when the optional secret `FAKTUROWNIA_BANK_ACCOUNT` is set (owner 2026-11-28: the account's default is not Krak's). Kraken talks to it through `core/fakturownia.ts` (`FAKTUROWNIA_PROXY_URL` in `config.ts`, in `connect-src`); Sales issues invoices (`features/sales/invoice.ts`, migration 17) and, once per visit, reads back which are paid and where each is with KSeF (owner 2026-11-28: shown only on a sale's page, not stored; the middleman reads invoices one by one, 4 at a time, at most 40 per request, as KSeF.md documents the KSeF fields only for one invoice); an invoice Fakturownia no longer has (404, the middleman's `missing`) shows "nie ma jej w Fakturowni" there, nothing changed automatically.
-- **Planned second exception, Nuty** (owner, 2026-12-15; REQUIREMENTS section 9; not built): `nuty.krakcoffee.pl`,
+- **Second exception, Nuty** (owner, 2026-12-15; REQUIREMENTS section 9; **being built, not released**): `nuty.krakcoffee.pl`,
   a public page per product where customers mark what they taste, on Cloudflare with its own database (D1), never the
   sheet. Reason: strangers must never touch the owners' sheet. Kraken is its only admin (publish, QR codes, approving
   typed tastes); the site accepts admin requests only with the two owners' Google sign-in, checked on the server as
-  the Fakturownia middleman does.
+  the Fakturownia middleman does. **Built locally, released at once** (owner, 2026-12-18; REQUIREMENTS section 9):
+  the site is `nuty/` (a Cloudflare Worker, `nuty/src/index.ts` with only the handler exported, pages in `page.ts`;
+  tested and type checked with the app; run with `npm run dev --prefix nuty`, Cloudflare's `wrangler` locked in
+  `nuty/package-lock.json`, a tool and not an app dependency, like `worker/`; nothing publishes it). Its parts in
+  Kraken (`features/nuty`, loaded with `import()`) are used only behind `__NUTY_ENABLED__` (`vite.config.ts` `define`,
+  declared in `src/release.d.ts`; true in `npm run dev` and the tests, false in the live build, so the code is left out).
+  Always test the flag where it is used (`if (__NUTY_ENABLED__)`): a constant exported from a module did not drop the
+  code (checked 2026-12-18). `npm run build` ends with `scripts/check-release.mjs`, which fails if Nuty's page mark
+  (`NUTY_RELEASE_MARK`) is in `dist/`. No sheet migration for Nuty before release without the owner's yes.
 - The repo is **public**, because GitHub Pages on the Free plan requires it. The code is public; the data is not.
   Owner, 2026-12-15: stays public for now (the docs show pricing rules and plans); may move to GitHub Pro (private repo, Pages unchanged) later.
 - Front-end stack (decided 2026-11-06): **TypeScript + Vite, no UI framework** (no React).
@@ -146,7 +154,10 @@ test that reads every import line), so CI fails if a rule is broken.
 - `npm install`: once after cloning, and after `package.json` changes.
 - `npm run dev`: local test server at **http://localhost:5173/** (fixed port; it is an OAuth origin). The Live Server extension is not used.
 - `npm test`: run the automated tests once (`npm run test:watch` re-runs on every save).
-- `npm run build`: type check (`tsc`) and build to `dist/`. `npm run typecheck`: type check only.
+- `npm run build`: type check (`tsc`), build to `dist/`, then `scripts/check-release.mjs` (fails if Nuty, not released
+  yet, is in `dist/`). `npm run typecheck`: type check only.
+- Nuty site (not released): `npm ci --prefix nuty` once (and after `nuty/package.json` changes), then
+  `npm run dev --prefix nuty` → **http://localhost:8787/**; Ctrl+C stops it.
 
 ## Working process
 Branch `claude/<topic>` → PR → CI (`.github/workflows/ci.yml`: tests + type check + build) must pass →
