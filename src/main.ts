@@ -110,6 +110,7 @@ window.addEventListener('popstate', (event) => {
   if (screen === 'settings') showSettings(info, 'none');
   else if (screen === 'packaging') showPackaging(info, false, 'none');
   else if (screen === 'offer') showOffer(info, false, 'none');
+  else if (__NUTY_ENABLED__ && screen === 'nuty') showNuty(info, 'none');
   else if (screen === 'sales') showSales(info, false, 'none');
   else if (screen === 'sale-form') {
     window.history.replaceState(stateFor('sales'), '', '#sales');
@@ -136,7 +137,7 @@ window.addEventListener('popstate', (event) => {
 });
 
 /** A screen of the connected app: a small menu bar on top, the page below. */
-type MenuTab = 'dashboard' | 'lots' | 'roasts' | 'products' | 'planner' | 'offer' | 'sales' | 'clients' | 'packaging' | 'settings';
+type MenuTab = 'dashboard' | 'lots' | 'roasts' | 'products' | 'planner' | 'offer' | 'sales' | 'clients' | 'packaging' | 'settings' | 'nuty';
 
 function showApp(info: SpreadsheetInfo, active: MenuTab): HTMLElement {
   resume = null;
@@ -180,6 +181,14 @@ function showApp(info: SpreadsheetInfo, active: MenuTab): HTMLElement {
     tab('Opakowania i rabaty', 'packaging', () => {
       if (!saving) showPackaging(info, true, menuMove('packaging'));
     }),
+    // Nuty: not released yet (owner, 2026-12-18), so only in `npm run dev`; the live build leaves the tab out.
+    ...(__NUTY_ENABLED__
+      ? [
+          tab('Nuty', 'nuty', () => {
+            if (!saving) showNuty(info, menuMove('nuty'));
+          }),
+        ]
+      : []),
     // Kraken's own settings (sheet, sync, sign-in), apart from the business tabs: on the right, with a gear.
     (() => {
       const b = tab('Ustawienia', 'settings', () => {
@@ -607,6 +616,18 @@ function showOffer(info: SpreadsheetInfo, fromClick = false, move: HistoryMove =
     },
     fromClick,
   );
+}
+
+/**
+ * Nuty (not released yet: only in `npm run dev`). Loaded on demand, so the live build, where `__NUTY_ENABLED__` is
+ * false and nothing calls this, leaves the whole feature out (scripts/check-release.mjs).
+ */
+function showNuty(info: SpreadsheetInfo, move: HistoryMove = 'push'): void {
+  record('nuty', move);
+  const page = showApp(info, 'nuty');
+  void import('./features/nuty').then((nuty) => {
+    if (page.isConnected) nuty.showNutyPage(page);
+  });
 }
 
 /** "Sync with RoasTime", opened from Settings (owner, 2026-11-18); it returns there. */

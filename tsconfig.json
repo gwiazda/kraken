@@ -15,5 +15,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src", "worker/src", "vite.config.ts"]
+  "include": ["src", "worker/src", "nuty/src", "vite.config.ts"]
 }

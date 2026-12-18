@@ -1,0 +1,8 @@
+# Nuty (docs/REQUIREMENTS.md section 9): the public page behind the QR codes on the bags, on Cloudflare Workers.
+# NOT RELEASED YET (owner, 2026-12-18): it runs only on the owner's computer (`npm run dev --prefix nuty`). Nothing
+# publishes it: there is no workflow for it and no address. Release day: a publish workflow like worker.yml, and the
+# address nuty.krakcoffee.pl. No secrets here (this repo is public).
+name = "kraken-nuty"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+workers_dev = false

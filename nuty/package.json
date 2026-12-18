@@ -1,0 +1,11 @@
+{
+  "name": "kraken-nuty",
+  "private": true,
+  "description": "Nuty, the page behind the QR codes on the bags (docs/REQUIREMENTS.md section 9). Not released yet: runs locally only.",
+  "scripts": {
+    "dev": "wrangler dev --port 8787"
+  },
+  "devDependencies": {
+    "wrangler": "4.160.1"
+  }
+}
